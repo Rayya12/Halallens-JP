@@ -77,7 +77,7 @@ Fase ini selesai jika repo kosong sudah punya `AGENTS.md`, `opencode.json`, dan 
 - [x] Ganti isi `AGENTS.md` dengan draf di bawah (lalu sesuaikan).
 - [x] Tambahkan `opencode.json` dan agen `reviewer` read-only.
 - [x] Dengan agen Build, buat kerangka `web/` (`create-next-app` TypeScript + Tailwind + App Router) dan `ml/` (requirements + folder skrip).
-- [ ] Commit pertama.
+- [x] Commit pertama.
 
 Cek versi OpenCode Anda (`opencode --version`). Dokumentasi resminya kini punya versi V1 dan V2, dan format konfigurasi agen bisa sedikit berbeda antarversi.
 
