@@ -1,0 +1,5 @@
+ultralytics
+pycocotools
+transformers
+pandas
+pytest
