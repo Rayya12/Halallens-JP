@@ -44,6 +44,7 @@ DEFAULT_RAW_DIR = REPO_ROOT / "ml" / "datasets" / "raw"
 DEFAULT_OUT_DIR = REPO_ROOT / "ml" / "datasets" / "yolo"
 DEFAULT_CONFIG = REPO_ROOT / "ml" / "configs" / "halallens.yaml"
 DEFAULT_REPORTS_DIR = REPO_ROOT / "ml" / "reports"
+DEFAULT_SPLITS_DIR = REPO_ROOT / "ml" / "datasets" / "splits"
 IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png", ".bmp", ".webp"})
 SPLITS = ("train", "val", "test")
 BOX_FORMAT = "{:.6f}"
@@ -145,9 +146,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.no_clean:
         clean_output(args.out_dir)
-    write_split(args.out_dir, "train", train)
-    write_split(args.out_dir, "val", val)
-    write_split(args.out_dir, "test", test)
+    listings = {
+        "train": write_split(args.out_dir, "train", train),
+        "val": write_split(args.out_dir, "val", val),
+        "test": write_split(args.out_dir, "test", test),
+    }
+    write_listings(args.splits_dir, listings)
     write_dataset_yaml(args.config, args.out_dir, classes)
     print(f"Dataset YOLO: {args.out_dir}")
     print(f"Config: {args.config}")
@@ -161,6 +165,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--reports", type=Path, default=DEFAULT_REPORTS_DIR)
+    parser.add_argument("--splits-dir", type=Path, default=DEFAULT_SPLITS_DIR)
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--negative-fraction", type=float, default=None)
     parser.add_argument("--min-boxes", type=int, default=None)
@@ -561,7 +566,7 @@ def clean_output(out_dir: Path) -> None:
             shutil.rmtree(target)
 
 
-def write_split(out_dir: Path, split: str, records: list[ImageRecord]) -> None:
+def write_split(out_dir: Path, split: str, records: list[ImageRecord]) -> list[str]:
     images_dir = out_dir / "images" / split
     labels_dir = out_dir / "labels" / split
     images_dir.mkdir(parents=True, exist_ok=True)
@@ -579,10 +584,15 @@ def write_split(out_dir: Path, split: str, records: list[ImageRecord]) -> None:
         label_text = "\n".join(lines) + ("\n" if lines else "")
         (labels_dir / f"{destination.stem}.txt").write_text(label_text, encoding="utf-8")
         listing.append(f"images/{split}/{file_name}")
+    return listing
 
-    splits_dir = out_dir / "splits"
+
+def write_listings(splits_dir: Path, listings: dict[str, list[str]]) -> None:
     splits_dir.mkdir(parents=True, exist_ok=True)
-    (splits_dir / f"{split}.txt").write_text("\n".join(listing) + "\n", encoding="utf-8")
+    for split, lines in listings.items():
+        (splits_dir / f"{split}.txt").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8"
+        )
 
 
 def link_or_copy(source: Path, destination: Path) -> None:

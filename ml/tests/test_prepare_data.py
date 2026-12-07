@@ -92,6 +92,7 @@ def run_prepare(root: Path) -> dict[str, Path]:
     out_dir = root / "out"
     config = root / "configs" / "halallens.yaml"
     reports = root / "reports"
+    splits = root / "splits"
     code = prepare_data.main(
         [
             "--raw-dir",
@@ -102,6 +103,8 @@ def run_prepare(root: Path) -> dict[str, Path]:
             str(config),
             "--reports",
             str(reports),
+            "--splits-dir",
+            str(splits),
             "--negative-fraction",
             "1.0",
             "--min-boxes",
@@ -109,7 +112,7 @@ def run_prepare(root: Path) -> dict[str, Path]:
         ]
     )
     assert code == 0
-    return {"out": out_dir, "config": config, "reports": reports}
+    return {"out": out_dir, "config": config, "reports": reports, "splits": splits}
 
 
 def read_listing(path: Path) -> list[str]:
@@ -140,9 +143,9 @@ def test_kotak_dinormalisasi(prepared: dict[str, Path]) -> None:
 
 def test_foto_duplikat_digabung(prepared: dict[str, Path]) -> None:
     out_dir = prepared["out"]
-    assert len(read_listing(out_dir / "splits" / "train.txt")) == 4
-    assert len(read_listing(out_dir / "splits" / "val.txt")) == 1
-    assert len(read_listing(out_dir / "splits" / "test.txt")) == 1
+    assert len(read_listing(prepared["splits"] / "train.txt")) == 4
+    assert len(read_listing(prepared["splits"] / "val.txt")) == 1
+    assert len(read_listing(prepared["splits"] / "test.txt")) == 1
     assert len(read_labels(out_dir)) == 6
 
 
@@ -154,7 +157,7 @@ def test_gambar_pantau_babi_bukan_latar(prepared: dict[str, Path]) -> None:
 
 
 def test_val_hf_menjadi_test(prepared: dict[str, Path]) -> None:
-    listing = read_listing(prepared["out"] / "splits" / "test.txt")
+    listing = read_listing(prepared["splits"] / "test.txt")
     stem = Path(listing[0]).stem
     labels = read_labels(prepared["out"])
     assert labels[f"{stem}.txt"][0][0] == "19"
@@ -164,12 +167,12 @@ def test_split_deterministik(tmp_path: Path) -> None:
     build_fixture(tmp_path)
     first = run_prepare(tmp_path)
     before = {
-        split: read_listing(first["out"] / "splits" / f"{split}.txt")
+        split: read_listing(first["splits"] / f"{split}.txt")
         for split in ("train", "val", "test")
     }
     second = run_prepare(tmp_path)
     after = {
-        split: read_listing(second["out"] / "splits" / f"{split}.txt")
+        split: read_listing(second["splits"] / f"{split}.txt")
         for split in ("train", "val", "test")
     }
     assert before == after
