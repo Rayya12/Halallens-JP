@@ -1,0 +1,42 @@
+# --- Node / Next.js (web/) ---
+node_modules/
+web/.next/
+web/out/
+web/build/
+web/coverage/
+web/playwright-report/
+web/test-results/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Python (ml/) ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# --- Dataset & hasil training (besar / research only) ---
+ml/datasets/raw/
+ml/datasets/images/
+ml/datasets/labels/
+ml/runs/
+runs/
+*.pt
+*.zip
+
+# Model ONNX: simpan lewat Git LFS atau unduh terpisah
+web/models/*.onnx
+
+# --- Rahasia & lokal ---
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

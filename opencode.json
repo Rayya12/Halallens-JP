@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["docs/rencana.md"],
+  "agent": {
+    "build": {
+      "permission": {
+        "bash": {
+          "*": "ask",
+          "npm run *": "allow",
+          "npx vitest*": "allow",
+          "git status": "allow",
+          "git diff*": "allow"
+        }
+      }
+    }
+  }
+}
