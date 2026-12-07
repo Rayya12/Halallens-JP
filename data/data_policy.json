@@ -1,0 +1,9 @@
+{
+  "seed": 42,
+  "negative_fraction": 0.1,
+  "negative_exclude_uec_ids": [
+    83, 112, 122, 142, 143, 156, 169, 173, 174, 175, 194, 195, 198, 212
+  ],
+  "min_boxes_per_class": 80,
+  "train_val_fraction": 0.1
+}

@@ -24,6 +24,7 @@ venv/
 ml/datasets/raw/
 ml/datasets/images/
 ml/datasets/labels/
+ml/datasets/yolo/
 ml/runs/
 runs/
 *.pt

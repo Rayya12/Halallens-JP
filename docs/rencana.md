@@ -43,10 +43,12 @@ halallens-jp/
 ├─ data/
 │  ├─ classes.json        # 24 kelas: id, key, display_name, uec_ids
 │  ├─ uec256_categories.csv # 256 kategori UECFOOD-256 (nama + id)
+│  ├─ data_policy.json    # seed, porsi negatif, daftar pantau babi, min kotak
 │  └─ halal_kb.json       # status + alasan + teks Jepang per kelas
 ├─ ml/
 │  ├─ requirements.txt
 │  ├─ configs/halallens.yaml   # dataset YOLO (path + names)
+│  ├─ datasets/splits/     # daftar file per split (di-commit, tanpa gambar)
 │  ├─ scripts/
 │  │  ├─ prepare_data.py   # COCO -> YOLO, filter 24 kelas, split
 │  │  ├─ train.py
@@ -156,12 +158,13 @@ Langkah `prepare_data.py`:
 
 1. Unduh dan ekstrak kedua zip ke `ml/datasets/raw/` (di Colab: ke Google Drive supaya tidak hilang).
 2. Baca `categories` COCO, petakan ke 24 kelas di `data/classes.json` melalui `uec_ids` (satu kelas boleh memuat beberapa id). Gagal keras (raise) jika ada `uec_id` di `classes.json` yang tidak ditemukan di anotasi.
-3. Gabungkan entri gambar yang sama (berdasarkan `file_name` atau hash isi), karena di UECFOOD-256 foto multi-hidangan muncul di lebih dari satu kategori. Kumpulkan semua kotaknya ke satu gambar.
-4. Buang kotak kelas di luar 24 kelas. Gambar yang tidak tersisa kotaknya dibuang, **kecuali** kategorinya tidak termasuk daftar pantau babi (lihat Fase 2); dari gambar itu simpan maksimal \~10% sebagai latar (negatif). Ini mencegah model belajar bahwa potongan babi berbalut tepung adalah latar belakang.
+3. Gabungkan entri gambar yang sama (berdasarkan hash isi file; `--no-hash` memakai nama file dan lebih cepat), karena di UECFOOD-256 foto multi-hidangan muncul di lebih dari satu kategori. Kumpulkan semua kotaknya ke satu gambar.
+4. Buang kotak kelas di luar 24 kelas. Gambar yang tidak tersisa kotaknya dibuang, **kecuali** kategorinya tidak termasuk daftar pantau babi di `data/data_policy.json`; dari gambar itu simpan maksimal `negative_fraction` (10%) sebagai latar (negatif). Ini mencegah model belajar bahwa potongan babi berbalut tepung adalah latar belakang.
 5. Konversi kotak COCO `[x, y, w, h]` piksel ke format YOLO `class cx cy w h` ternormalisasi.
 6. Split: val asli HF menjadi **test**; train asli dibagi 90/10 menjadi **train/val**, stratifikasi per kelas dominan, `seed=42`. Simpan daftar file per split ke `ml/datasets/splits/*.txt` dan commit file daftar itu (bukan gambarnya).
 7. Tulis `configs/halallens.yaml` dengan `names` yang urutannya persis sama dengan `classes.json`.
 8. Cetak statistik: jumlah gambar dan kotak per kelas per split. Simpan ke `ml/reports/data_stats.json`.
+9. Jalankan `prepare_data.py --stats-only` dulu untuk memastikan tidak ada kelas di bawah `min_boxes_per_class` (80 kotak). Gerbang ini wajib lulus sebelum training; mengganti kelas butuh persetujuan pengguna.
 
 Training di Colab (`train.py` / notebook):
 
@@ -211,7 +214,7 @@ Alasan penggabungan: kategori yang mirip tetapi tidak dipakai akan menjadi conto
 
 Gerbang jumlah kotak (≥ 80) dinilai per kelas gabungan, bukan per `uec_id`, memakai `ml/reports/data_stats.json`.
 
-Daftar pantau babi untuk langkah 4 Fase 1: 83, 122, 112, 142, 143, 156, 169, 173, 174, 175, 194, 195, 198, 212. Gambar yang seluruh kotaknya dari kategori ini tidak boleh dipakai sebagai latar (negatif).
+Daftar pantau babi untuk langkah 4 Fase 1 disimpan di `data/data_policy.json` (`negative_exclude_uec_ids`): 83, 122, 112, 142, 143, 156, 169, 173, 174, 175, 194, 195, 198, 212. Gambar yang seluruh kotaknya dari kategori ini tidak boleh dipakai sebagai latar (negatif). File itu juga menyimpan `seed`, `negative_fraction`, `train_val_fraction`, dan `min_boxes_per_class`.
 
 | Status | Kelas (`key`) | `uec_ids` | Nama kategori UEC | Alasan singkat |
 | --- | --- | --- | --- | --- |

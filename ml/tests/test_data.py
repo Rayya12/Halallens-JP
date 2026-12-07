@@ -117,3 +117,25 @@ def test_kelas_merah_memuat_katakunci_pantau(kb: dict[str, dict[str, Any]]) -> N
     ):
         assert kb[key]["status"] == "MERAH"
         assert "babi" in kb[key]["reason"].lower()
+
+
+def test_kebijakan_data_valid(classes: list[dict[str, Any]], kb: dict[str, dict[str, Any]]) -> None:
+    policy = _read_json("data_policy.json")
+    known = _uec_names()
+
+    assert 0 < float(policy["negative_fraction"]) <= 1
+    assert 0 < float(policy["train_val_fraction"]) < 1
+    assert int(policy["min_boxes_per_class"]) > 0
+
+    watchlist = [int(value) for value in policy["negative_exclude_uec_ids"]]
+    assert len(set(watchlist)) == len(watchlist)
+    assert set(watchlist) <= set(known), "watchlist memuat uec_id yang tidak ada di CSV"
+
+    # Kelas MERAH tidak boleh punya id pantau yang juga dipakai kelas non-MERAH.
+    kelas_non_merah = {
+        int(uec_id)
+        for entry in classes
+        for uec_id in entry["uec_ids"]
+        if kb[entry["key"]]["status"] != "MERAH"
+    }
+    assert not (set(watchlist) & kelas_non_merah)
