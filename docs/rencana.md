@@ -41,8 +41,9 @@ halallens-jp/
 ├─ .opencode/agents/      # agen kustom (mis. reviewer)
 ├─ docs/                  # proposal, keputusan, catatan fase
 ├─ data/
-│  ├─ classes.json        # 24 kelas: id, nama UEC, nama tampilan
-│  └─ halal_kb.json       # status + alasan per kelas
+│  ├─ classes.json        # 24 kelas: id, key, display_name, uec_ids
+│  ├─ uec256_categories.csv # 256 kategori UECFOOD-256 (nama + id)
+│  └─ halal_kb.json       # status + alasan + teks Jepang per kelas
 ├─ ml/
 │  ├─ requirements.txt
 │  ├─ configs/halallens.yaml   # dataset YOLO (path + names)
@@ -154,9 +155,9 @@ Fase ini menghasilkan `best.pt` dan `best.onnx` untuk 24 kelas, beserta split tr
 Langkah `prepare_data.py`:
 
 1. Unduh dan ekstrak kedua zip ke `ml/datasets/raw/` (di Colab: ke Google Drive supaya tidak hilang).
-2. Baca `categories` COCO, petakan ke 24 kelas di `data/classes.json` berdasarkan nama UEC. Gagal keras (raise) jika ada nama yang tidak ditemukan.
+2. Baca `categories` COCO, petakan ke 24 kelas di `data/classes.json` melalui `uec_ids` (satu kelas boleh memuat beberapa id). Gagal keras (raise) jika ada `uec_id` di `classes.json` yang tidak ditemukan di anotasi.
 3. Gabungkan entri gambar yang sama (berdasarkan `file_name` atau hash isi), karena di UECFOOD-256 foto multi-hidangan muncul di lebih dari satu kategori. Kumpulkan semua kotaknya ke satu gambar.
-4. Buang kotak kelas di luar 24 kelas. Gambar yang tidak tersisa kotaknya: simpan maksimal \~10% sebagai gambar latar (negatif), sisanya dibuang.
+4. Buang kotak kelas di luar 24 kelas. Gambar yang tidak tersisa kotaknya dibuang, **kecuali** kategorinya tidak termasuk daftar pantau babi (lihat Fase 2); dari gambar itu simpan maksimal \~10% sebagai latar (negatif). Ini mencegah model belajar bahwa potongan babi berbalut tepung adalah latar belakang.
 5. Konversi kotak COCO `[x, y, w, h]` piksel ke format YOLO `class cx cy w h` ternormalisasi.
 6. Split: val asli HF menjadi **test**; train asli dibagi 90/10 menjadi **train/val**, stratifikasi per kelas dominan, `seed=42`. Simpan daftar file per split ke `ml/datasets/splits/*.txt` dan commit file daftar itu (bukan gambarnya).
 7. Tulis `configs/halallens.yaml` dengan `names` yang urutannya persis sama dengan `classes.json`.
@@ -199,50 +200,74 @@ Ekspor tanpa NMS bawaan supaya aplikasi menerima skor semua kelas per kotak (out
 
 Fase ini menghasilkan `data/classes.json` dan `data/halal_kb.json` yang final dan sudah Anda tinjau sendiri. Fase ini dikerjakan paralel dengan Fase 1, karena `prepare_data.py` butuh daftar kelasnya.
 
-Daftar di bawah adalah **draf** yang mengikuti komposisi proposal (10 MERAH, 8 KUNING, 6 HIJAU). Sebelum dipakai, cocokkan tiap nama dengan `categories` di anotasi COCO, buang kelas yang anotasinya sedikit (mis. < 80 kotak), dan tinjau alasan halalnya bersama rekan tim.
+Daftar kelas di `data/classes.json` sudah final dan diverifikasi terhadap `data/uec256_categories.csv` (256 kategori UECFOOD-256). Komposisi proposal dipertahankan: 10 MERAH, 8 KUNING, 6 HIJAU. Satu kelas boleh memuat beberapa `uec_ids`:
 
-| Status | Hidangan | Nama kategori UEC (cek) | Alasan singkat |
-| --- | --- | --- | --- |
-| MERAH | Katsudon | pork cutlet on rice | Potongan babi goreng tepung di atas nasi |
-| MERAH | Tonkatsu | pork cutlet | Daging babi goreng tepung |
-| MERAH | Gyoza | jiaozi | Isi umumnya daging babi cincang |
-| MERAH | Shogayaki | ginger pork saute | Tumis daging babi jahe |
-| MERAH | Subuta | sweet and sour pork | Babi asam manis |
-| MERAH | Kakuni | simmered pork | Perut babi rebus |
-| MERAH | Tonjiru | pork miso soup | Sup miso berisi babi |
-| MERAH | Ramen | ramen noodle | Kuah umumnya tulang babi, topping chashu |
-| MERAH | Mapo tofu | spicy chili-flavored tofu | Umumnya memakai babi cincang |
-| MERAH | Nikuman | steamed meat dumpling | Isi umumnya daging babi |
-| KUNING | Ikan teriyaki | teriyaki grilled fish | Saus teriyaki memakai mirin |
-| KUNING | Sup miso | miso soup | Dashi dan miso bisa mengandung alkohol |
-| KUNING | Tendon | tempura bowl | Saus tare bermirin, minyak bisa dipakai bersama |
-| KUNING | Oyakodon | chicken-'n'-egg on rice | Ayam belum tentu disembelih halal, kuah bermirin |
-| KUNING | Gyudon | beef bowl | Sapi belum tentu halal, kuah bermirin dan sake |
-| KUNING | Karaage | fried chicken | Ayam belum tentu halal, marinasi sake |
-| KUNING | Yakitori | yakitori | Saus tare bermirin, daging belum tentu halal |
-| KUNING | Udon | udon noodle | Kuah dashi dan mirin |
-| HIJAU | Nasi putih | rice | Tanpa daging atau alkohol |
-| HIJAU | Sashimi | sashimi | Ikan mentah, cek kecap asinnya |
-| HIJAU | Salmon panggang | grilled salmon | Ikan panggang garam |
-| HIJAU | Sanma panggang | grilled pacific saury | Ikan panggang garam |
-| HIJAU | Hiyayakko | cold tofu | Tahu dingin, cek sausnya |
-| HIJAU | Salad sayur | green salad | Sayur segar, cek dressing-nya |
+- **Tonkatsu** memakai 56 sirloin cutlet, 139 pork loin cutlet, dan 140 pork fillet cutlet. Kategori 174 `pork cutlet` ada di kelompok Taiwan (di antara 173 `beef noodle soup` dan 175 `minced pork rice`), jadi itu pork chop Taiwan, bukan tonkatsu; tetap digabung karena sama-sama babi berbalut tepung goreng. 83 `cutlet curry`, 142 `ham cutlet`, dan 143 `minced meat cutlet` ikut digabung; 112 `kushikatsu` tidak.
+- **Ramen** memuat 23 `ramen noodle`, 96 `dipping noodles`, 111 `tanmen`, 115 `champon`, 24 `beef noodle`, dan 173 `beef noodle soup` — semuanya mi berkuah, status ketat MERAH.
+- **Udon** memuat 20 `udon noodle` + 21 `tempura udon`.
+- Penggabungan setara lainnya: gyoza 42+156, nikuman 81+212, sashimi 48+76, salmon 46+250, hiyayakko 70+136, salad 87+154.
 
-Skema per kelas di `halal_kb.json`:
+Alasan penggabungan: kategori yang mirip tetapi tidak dipakai akan menjadi contoh latar belakang, sehingga model belajar bahwa hidangan itu "bukan apa-apa" dan kotak MERAH jadi tidak terdeteksi. Yang **tidak** boleh digabung karena statusnya berbeda: 141 `chicken cutlet` (KUNING) tidak masuk tonkatsu, 36 `miso soup` (KUNING) tidak masuk 90 `pork miso soup` (MERAH). Pasangan seperti itu justru alasan aturan eskalasi MERAH di Fase 3.
+
+Gerbang jumlah kotak (≥ 80) dinilai per kelas gabungan, bukan per `uec_id`, memakai `ml/reports/data_stats.json`.
+
+Daftar pantau babi untuk langkah 4 Fase 1: 83, 122, 112, 142, 143, 156, 169, 173, 174, 175, 194, 195, 198, 212. Gambar yang seluruh kotaknya dari kategori ini tidak boleh dipakai sebagai latar (negatif).
+
+| Status | Kelas (`key`) | `uec_ids` | Nama kategori UEC | Alasan singkat |
+| --- | --- | --- | --- | --- |
+| MERAH | `katsudon` | 5 | pork cutlet on rice | Potongan babi goreng tepung di atas nasi |
+| MERAH | `tonkatsu` | 56, 83, 139, 140, 142, 143, 174 | sirloin/loin/fillet cutlet, cutlet curry, ham cutlet, minced meat cutlet, pork cutlet | Daging babi goreng tepung |
+| MERAH | `gyoza` | 42, 156 | jiaozi, fried pork dumplings served in soup | Isi umumnya daging babi cincang |
+| MERAH | `shogayaki` | 63 | ginger pork saute | Tumis daging babi jahe |
+| MERAH | `subuta` | 51 | sweet and sour pork | Babi asam manis |
+| MERAH | `kakuni` | 74 | simmered pork | Perut babi rebus |
+| MERAH | `tonjiru` | 90 | pork miso soup | Sup miso berisi babi |
+| MERAH | `ramen` | 23, 24, 96, 111, 115, 173 | ramen noodle, beef noodle, dipping noodles, tanmen, champon, beef noodle soup | Kuah umumnya tulang babi, topping chashu |
+| MERAH | `mapo_tofu` | 64 | spicy chili-flavored tofu | Umumnya memakai babi cincang |
+| MERAH | `nikuman` | 81, 212 | steamed meat dumpling, ball shaped bun with pork | Isi umumnya daging babi |
+| KUNING | `fish_teriyaki` | 44 | teriyaki grilled fish | Saus teriyaki memakai mirin |
+| KUNING | `miso_soup` | 36 | miso soup | Dashi dan miso bisa mengandung alkohol |
+| KUNING | `tendon` | 10 | tempura bowl | Saus tare bermirin, minyak bisa dipakai bersama |
+| KUNING | `oyakodon` | 4 | chicken-'n'-egg on rice | Ayam belum tentu disembelih halal, kuah bermirin |
+| KUNING | `gyudon` | 92 | beef bowl | Sapi belum tentu halal, kuah bermirin dan sake |
+| KUNING | `karaage` | 55 | fried chicken | Ayam belum tentu halal, marinasi sake |
+| KUNING | `yakitori` | 65 | yakitori | Saus tare bermirin, daging belum tentu halal |
+| KUNING | `udon` | 20, 21 | udon noodle, tempura udon | Kuah dashi dan mirin |
+| HIJAU | `rice` | 1 | rice | Tanpa daging atau alkohol |
+| HIJAU | `sashimi` | 48, 76 | sashimi, sashimi bowl | Ikan mentah, cek kecap asinnya |
+| HIJAU | `grilled_salmon` | 46, 250 | grilled salmon, baked salmon | Ikan panggang garam |
+| HIJAU | `grilled_sanma` | 49 | grilled pacific saury | Ikan panggang garam |
+| HIJAU | `hiyayakko` | 70, 136 | cold tofu, yudofu | Tahu dingin, cek sausnya |
+| HIJAU | `green_salad` | 87, 154 | green salad, Caesar salad | Sayur segar, cek dressing-nya |
+
+Skema `data/classes.json` (urutan array = urutan `names` training, jangan diurutkan ulang):
+
+```json
+[
+  { "id": 0, "key": "katsudon", "display_name": "Katsudon", "uec_ids": [5] },
+  {
+    "id": 1,
+    "key": "tonkatsu",
+    "display_name": "Tonkatsu",
+    "uec_ids": [56, 83, 139, 140, 142, 143, 174]
+  }
+]
+```
+
+Skema `data/halal_kb.json` (hanya status dan teks; id dan nama tidak diduplikasi):
 
 ```json
 {
   "katsudon": {
-    "id": 0,
-    "uec_name": "pork cutlet on rice",
-    "display_name": "Katsudon",
-    "name_ja": "カツ丼",
     "status": "MERAH",
     "reason": "Potongan babi goreng tepung di atas nasi.",
+    "name_ja": "カツ丼",
     "ask_staff": "豚肉は入っていますか？"
   }
 }
 ```
+
+`ml/tests/test_data.py` mengunci: 24 kelas, id 0–23, key unik, setiap `uec_id` ada di CSV dan tidak dipakai dua kelas, himpunan key kedua file sama, serta status hanya MERAH/KUNING/HIJAU dengan komposisi 10/8/6.
 
 Field `name_ja` dan `ask_staff` (pertanyaan dalam bahasa Jepang yang bisa ditunjukkan ke pelayan) adalah tambahan kecil yang berguna untuk pengguna yang tidak bisa membaca bahasa Jepang. Aplikasi juga perlu menampilkan catatan tetap bahwa status ini perkiraan berbasis tampilan visual, bukan sertifikasi halal.
 

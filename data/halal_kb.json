@@ -1,1 +1,146 @@
-{}
+{
+  "katsudon": {
+    "status": "MERAH",
+    "reason": "Potongan babi goreng tepung di atas nasi.",
+    "name_ja": "カツ丼",
+    "ask_staff": "豚肉は入っていますか？"
+  },
+  "tonkatsu": {
+    "status": "MERAH",
+    "reason": "Daging babi berbalut tepung goreng: tonkatsu (sirloin, loin, fillet), pork chop, katsu kari, ham katsu, dan menchi-katsu.",
+    "name_ja": "とんかつ",
+    "ask_staff": "豚肉を使っていますか？"
+  },
+  "gyoza": {
+    "status": "MERAH",
+    "reason": "Isi umumnya daging babi cincang, termasuk gyoza yang disajikan berkuah.",
+    "name_ja": "餃子",
+    "ask_staff": "中に豚肉は入っていますか？"
+  },
+  "shogayaki": {
+    "status": "MERAH",
+    "reason": "Tumis daging babi jahe.",
+    "name_ja": "生姜焼き",
+    "ask_staff": "豚肉ですか？"
+  },
+  "subuta": {
+    "status": "MERAH",
+    "reason": "Babi asam manis.",
+    "name_ja": "酢豚",
+    "ask_staff": "豚肉を使っていますか？"
+  },
+  "kakuni": {
+    "status": "MERAH",
+    "reason": "Perut babi rebus.",
+    "name_ja": "角煮",
+    "ask_staff": "豚肉ですか？"
+  },
+  "tonjiru": {
+    "status": "MERAH",
+    "reason": "Sup miso berisi babi.",
+    "name_ja": "豚汁",
+    "ask_staff": "豚肉は入っていますか？"
+  },
+  "ramen": {
+    "status": "MERAH",
+    "reason": "Kuah umumnya tulang babi dengan topping chashu; termasuk tsukemen, tanmen, champon, dan mi sapi.",
+    "name_ja": "ラーメン",
+    "ask_staff": "スープは豚骨ですか？チャーシューは豚肉ですか？"
+  },
+  "mapo_tofu": {
+    "status": "MERAH",
+    "reason": "Umumnya memakai babi cincang.",
+    "name_ja": "麻婆豆腐",
+    "ask_staff": "豚のひき肉は入っていますか？"
+  },
+  "nikuman": {
+    "status": "MERAH",
+    "reason": "Isi umumnya daging babi; termasuk bakpao isi babi.",
+    "name_ja": "肉まん",
+    "ask_staff": "具は豚肉ですか？"
+  },
+  "fish_teriyaki": {
+    "status": "KUNING",
+    "reason": "Saus teriyaki memakai mirin (beralkohol).",
+    "name_ja": "魚の照り焼き",
+    "ask_staff": "みりんや酒を使っていますか？"
+  },
+  "miso_soup": {
+    "status": "KUNING",
+    "reason": "Dashi dan miso bisa mengandung alkohol.",
+    "name_ja": "味噌汁",
+    "ask_staff": "だしにみりんや酒は入っていますか？"
+  },
+  "tendon": {
+    "status": "KUNING",
+    "reason": "Saus tare bermirin, minyak bisa dipakai bersama.",
+    "name_ja": "天丼",
+    "ask_staff": "たれにみりんは入っていますか？"
+  },
+  "oyakodon": {
+    "status": "KUNING",
+    "reason": "Ayam belum tentu disembelih halal, kuah bermirin.",
+    "name_ja": "親子丼",
+    "ask_staff": "鶏肉はハラールですか？たれにみりんは入っていますか？"
+  },
+  "gyudon": {
+    "status": "KUNING",
+    "reason": "Sapi belum tentu halal, kuah bermirin dan sake.",
+    "name_ja": "牛丼",
+    "ask_staff": "牛肉はハラールですか？たれにみりんや酒は入っていますか？"
+  },
+  "karaage": {
+    "status": "KUNING",
+    "reason": "Ayam belum tentu halal, marinasi sake.",
+    "name_ja": "唐揚げ",
+    "ask_staff": "鶏肉はハラールですか？下味に酒は入っていますか？"
+  },
+  "yakitori": {
+    "status": "KUNING",
+    "reason": "Saus tare bermirin, daging belum tentu halal.",
+    "name_ja": "焼き鳥",
+    "ask_staff": "たれにみりんは入っていますか？肉はハラールですか？"
+  },
+  "udon": {
+    "status": "KUNING",
+    "reason": "Kuah dashi dan mirin; termasuk tempura udon.",
+    "name_ja": "うどん",
+    "ask_staff": "だしやつゆにみりん・酒は入っていますか？"
+  },
+  "rice": {
+    "status": "HIJAU",
+    "reason": "Tanpa daging atau alkohol.",
+    "name_ja": "ご飯",
+    "ask_staff": "白いご飯だけですか？"
+  },
+  "sashimi": {
+    "status": "HIJAU",
+    "reason": "Ikan mentah, cek kecap asinnya; termasuk sashimi bowl.",
+    "name_ja": "刺身",
+    "ask_staff": "しょうゆにアルコールは入っていますか？"
+  },
+  "grilled_salmon": {
+    "status": "HIJAU",
+    "reason": "Ikan panggang garam; termasuk salmon panggang oven.",
+    "name_ja": "焼き鮭",
+    "ask_staff": "塩だけで焼いていますか？"
+  },
+  "grilled_sanma": {
+    "status": "HIJAU",
+    "reason": "Ikan panggang garam.",
+    "name_ja": "焼き秋刀魚",
+    "ask_staff": "塩だけで焼いていますか？"
+  },
+  "hiyayakko": {
+    "status": "HIJAU",
+    "reason": "Tahu dingin, cek sausnya; termasuk yudofu.",
+    "name_ja": "冷奴",
+    "ask_staff": "しょうゆや薬味に肉やアルコールは入っていますか？"
+  },
+  "green_salad": {
+    "status": "HIJAU",
+    "reason": "Sayur segar, cek dressing-nya; termasuk Caesar salad.",
+    "name_ja": "グリーンサラダ",
+    "ask_staff": "ドレッシングに肉やアルコールは入っていますか？"
+  }
+}
