@@ -1,0 +1,69 @@
+{
+  "model": "../web/models/best.onnx",
+  "imgsz": 640,
+  "conf": 0.25,
+  "iou": 0.45,
+  "agnostic_nms": true,
+  "images": [
+    {
+      "file": "003988980388.jpg",
+      "width": 384,
+      "height": 384,
+      "detections": []
+    },
+    {
+      "file": "0048196f3cf7.jpg",
+      "width": 384,
+      "height": 384,
+      "detections": []
+    },
+    {
+      "file": "00485a1e4b3c.jpg",
+      "width": 384,
+      "height": 384,
+      "detections": []
+    },
+    {
+      "file": "0052e36bae36.jpg",
+      "width": 384,
+      "height": 384,
+      "detections": []
+    },
+    {
+      "file": "007fb5d61830.jpg",
+      "width": 384,
+      "height": 384,
+      "detections": []
+    },
+    {
+      "file": "00aca0735e91.jpg",
+      "width": 384,
+      "height": 384,
+      "detections": []
+    },
+    {
+      "file": "00bc8f052090.jpg",
+      "width": 384,
+      "height": 384,
+      "detections": []
+    },
+    {
+      "file": "00cd48abf6b6.jpg",
+      "width": 384,
+      "height": 384,
+      "detections": []
+    },
+    {
+      "file": "00e2a3ddaa1d.jpg",
+      "width": 384,
+      "height": 384,
+      "detections": []
+    },
+    {
+      "file": "00e63800df58.jpg",
+      "width": 384,
+      "height": 384,
+      "detections": []
+    }
+  ]
+}

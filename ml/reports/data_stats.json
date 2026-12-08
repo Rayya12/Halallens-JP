@@ -1,0 +1,625 @@
+{
+  "seed": 42,
+  "negative_fraction": 0.1,
+  "negative_watchlist": [
+    83,
+    112,
+    122,
+    142,
+    143,
+    156,
+    169,
+    173,
+    174,
+    175,
+    194,
+    195,
+    198,
+    212
+  ],
+  "class_count": 24,
+  "uec_id_count": 42,
+  "counters": {
+    "negatives.discarded": 17825,
+    "negatives.excluded_watchlist": 643,
+    "train.duplicate_images": 222,
+    "train.unmapped_boxes": 22213,
+    "val.duplicate_images": 2,
+    "val.unmapped_boxes": 2561
+  },
+  "splits": {
+    "train": {
+      "images": 6716,
+      "negatives": 1980,
+      "boxes": 5565,
+      "per_class": {
+        "katsudon": {
+          "display_name": "Katsudon",
+          "boxes": 121,
+          "images": 120
+        },
+        "tonkatsu": {
+          "display_name": "Tonkatsu",
+          "boxes": 677,
+          "images": 671
+        },
+        "gyoza": {
+          "display_name": "Gyoza",
+          "boxes": 231,
+          "images": 227
+        },
+        "shogayaki": {
+          "display_name": "Shogayaki",
+          "boxes": 96,
+          "images": 96
+        },
+        "subuta": {
+          "display_name": "Subuta",
+          "boxes": 86,
+          "images": 86
+        },
+        "kakuni": {
+          "display_name": "Kakuni",
+          "boxes": 88,
+          "images": 88
+        },
+        "tonjiru": {
+          "display_name": "Tonjiru",
+          "boxes": 95,
+          "images": 94
+        },
+        "ramen": {
+          "display_name": "Ramen",
+          "boxes": 784,
+          "images": 765
+        },
+        "mapo_tofu": {
+          "display_name": "Mapo tofu",
+          "boxes": 99,
+          "images": 96
+        },
+        "nikuman": {
+          "display_name": "Nikuman",
+          "boxes": 197,
+          "images": 188
+        },
+        "fish_teriyaki": {
+          "display_name": "Ikan teriyaki",
+          "boxes": 84,
+          "images": 81
+        },
+        "miso_soup": {
+          "display_name": "Sup miso",
+          "boxes": 594,
+          "images": 571
+        },
+        "tendon": {
+          "display_name": "Tendon",
+          "boxes": 109,
+          "images": 106
+        },
+        "oyakodon": {
+          "display_name": "Oyakodon",
+          "boxes": 97,
+          "images": 97
+        },
+        "gyudon": {
+          "display_name": "Gyudon",
+          "boxes": 134,
+          "images": 131
+        },
+        "karaage": {
+          "display_name": "Karaage",
+          "boxes": 125,
+          "images": 125
+        },
+        "yakitori": {
+          "display_name": "Yakitori",
+          "boxes": 89,
+          "images": 88
+        },
+        "udon": {
+          "display_name": "Udon",
+          "boxes": 211,
+          "images": 206
+        },
+        "rice": {
+          "display_name": "Nasi putih",
+          "boxes": 511,
+          "images": 487
+        },
+        "sashimi": {
+          "display_name": "Sashimi",
+          "boxes": 220,
+          "images": 219
+        },
+        "grilled_salmon": {
+          "display_name": "Salmon panggang",
+          "boxes": 185,
+          "images": 184
+        },
+        "grilled_sanma": {
+          "display_name": "Sanma panggang",
+          "boxes": 150,
+          "images": 148
+        },
+        "hiyayakko": {
+          "display_name": "Hiyayakko",
+          "boxes": 218,
+          "images": 211
+        },
+        "green_salad": {
+          "display_name": "Salad sayur",
+          "boxes": 364,
+          "images": 354
+        }
+      }
+    },
+    "val": {
+      "images": 524,
+      "negatives": 0,
+      "boxes": 629,
+      "per_class": {
+        "katsudon": {
+          "display_name": "Katsudon",
+          "boxes": 14,
+          "images": 13
+        },
+        "tonkatsu": {
+          "display_name": "Tonkatsu",
+          "boxes": 74,
+          "images": 74
+        },
+        "gyoza": {
+          "display_name": "Gyoza",
+          "boxes": 29,
+          "images": 25
+        },
+        "shogayaki": {
+          "display_name": "Shogayaki",
+          "boxes": 10,
+          "images": 10
+        },
+        "subuta": {
+          "display_name": "Subuta",
+          "boxes": 9,
+          "images": 9
+        },
+        "kakuni": {
+          "display_name": "Kakuni",
+          "boxes": 10,
+          "images": 10
+        },
+        "tonjiru": {
+          "display_name": "Tonjiru",
+          "boxes": 11,
+          "images": 11
+        },
+        "ramen": {
+          "display_name": "Ramen",
+          "boxes": 87,
+          "images": 86
+        },
+        "mapo_tofu": {
+          "display_name": "Mapo tofu",
+          "boxes": 10,
+          "images": 10
+        },
+        "nikuman": {
+          "display_name": "Nikuman",
+          "boxes": 21,
+          "images": 21
+        },
+        "fish_teriyaki": {
+          "display_name": "Ikan teriyaki",
+          "boxes": 10,
+          "images": 9
+        },
+        "miso_soup": {
+          "display_name": "Sup miso",
+          "boxes": 67,
+          "images": 64
+        },
+        "tendon": {
+          "display_name": "Tendon",
+          "boxes": 12,
+          "images": 12
+        },
+        "oyakodon": {
+          "display_name": "Oyakodon",
+          "boxes": 10,
+          "images": 10
+        },
+        "gyudon": {
+          "display_name": "Gyudon",
+          "boxes": 17,
+          "images": 15
+        },
+        "karaage": {
+          "display_name": "Karaage",
+          "boxes": 15,
+          "images": 15
+        },
+        "yakitori": {
+          "display_name": "Yakitori",
+          "boxes": 12,
+          "images": 11
+        },
+        "udon": {
+          "display_name": "Udon",
+          "boxes": 23,
+          "images": 23
+        },
+        "rice": {
+          "display_name": "Nasi putih",
+          "boxes": 52,
+          "images": 49
+        },
+        "sashimi": {
+          "display_name": "Sashimi",
+          "boxes": 26,
+          "images": 26
+        },
+        "grilled_salmon": {
+          "display_name": "Salmon panggang",
+          "boxes": 21,
+          "images": 21
+        },
+        "grilled_sanma": {
+          "display_name": "Sanma panggang",
+          "boxes": 16,
+          "images": 16
+        },
+        "hiyayakko": {
+          "display_name": "Hiyayakko",
+          "boxes": 30,
+          "images": 30
+        },
+        "green_salad": {
+          "display_name": "Salad sayur",
+          "boxes": 43,
+          "images": 41
+        }
+      }
+    },
+    "test": {
+      "images": 2965,
+      "negatives": 2386,
+      "boxes": 673,
+      "per_class": {
+        "katsudon": {
+          "display_name": "Katsudon",
+          "boxes": 16,
+          "images": 16
+        },
+        "tonkatsu": {
+          "display_name": "Tonkatsu",
+          "boxes": 85,
+          "images": 85
+        },
+        "gyoza": {
+          "display_name": "Gyoza",
+          "boxes": 29,
+          "images": 29
+        },
+        "shogayaki": {
+          "display_name": "Shogayaki",
+          "boxes": 11,
+          "images": 11
+        },
+        "subuta": {
+          "display_name": "Subuta",
+          "boxes": 10,
+          "images": 10
+        },
+        "kakuni": {
+          "display_name": "Kakuni",
+          "boxes": 11,
+          "images": 11
+        },
+        "tonjiru": {
+          "display_name": "Tonjiru",
+          "boxes": 13,
+          "images": 11
+        },
+        "ramen": {
+          "display_name": "Ramen",
+          "boxes": 90,
+          "images": 90
+        },
+        "mapo_tofu": {
+          "display_name": "Mapo tofu",
+          "boxes": 11,
+          "images": 11
+        },
+        "nikuman": {
+          "display_name": "Nikuman",
+          "boxes": 19,
+          "images": 19
+        },
+        "fish_teriyaki": {
+          "display_name": "Ikan teriyaki",
+          "boxes": 11,
+          "images": 11
+        },
+        "miso_soup": {
+          "display_name": "Sup miso",
+          "boxes": 69,
+          "images": 69
+        },
+        "tendon": {
+          "display_name": "Tendon",
+          "boxes": 14,
+          "images": 14
+        },
+        "oyakodon": {
+          "display_name": "Oyakodon",
+          "boxes": 14,
+          "images": 14
+        },
+        "gyudon": {
+          "display_name": "Gyudon",
+          "boxes": 18,
+          "images": 18
+        },
+        "karaage": {
+          "display_name": "Karaage",
+          "boxes": 14,
+          "images": 14
+        },
+        "yakitori": {
+          "display_name": "Yakitori",
+          "boxes": 11,
+          "images": 11
+        },
+        "udon": {
+          "display_name": "Udon",
+          "boxes": 26,
+          "images": 26
+        },
+        "rice": {
+          "display_name": "Nasi putih",
+          "boxes": 63,
+          "images": 61
+        },
+        "sashimi": {
+          "display_name": "Sashimi",
+          "boxes": 26,
+          "images": 26
+        },
+        "grilled_salmon": {
+          "display_name": "Salmon panggang",
+          "boxes": 19,
+          "images": 19
+        },
+        "grilled_sanma": {
+          "display_name": "Sanma panggang",
+          "boxes": 17,
+          "images": 17
+        },
+        "hiyayakko": {
+          "display_name": "Hiyayakko",
+          "boxes": 29,
+          "images": 29
+        },
+        "green_salad": {
+          "display_name": "Salad sayur",
+          "boxes": 47,
+          "images": 47
+        }
+      }
+    }
+  },
+  "classes": [
+    {
+      "id": 0,
+      "key": "katsudon",
+      "display_name": "Katsudon",
+      "uec_ids": [
+        5
+      ]
+    },
+    {
+      "id": 1,
+      "key": "tonkatsu",
+      "display_name": "Tonkatsu",
+      "uec_ids": [
+        56,
+        83,
+        139,
+        140,
+        142,
+        143,
+        174
+      ]
+    },
+    {
+      "id": 2,
+      "key": "gyoza",
+      "display_name": "Gyoza",
+      "uec_ids": [
+        42,
+        156
+      ]
+    },
+    {
+      "id": 3,
+      "key": "shogayaki",
+      "display_name": "Shogayaki",
+      "uec_ids": [
+        63
+      ]
+    },
+    {
+      "id": 4,
+      "key": "subuta",
+      "display_name": "Subuta",
+      "uec_ids": [
+        51
+      ]
+    },
+    {
+      "id": 5,
+      "key": "kakuni",
+      "display_name": "Kakuni",
+      "uec_ids": [
+        74
+      ]
+    },
+    {
+      "id": 6,
+      "key": "tonjiru",
+      "display_name": "Tonjiru",
+      "uec_ids": [
+        90
+      ]
+    },
+    {
+      "id": 7,
+      "key": "ramen",
+      "display_name": "Ramen",
+      "uec_ids": [
+        23,
+        24,
+        96,
+        111,
+        115,
+        173
+      ]
+    },
+    {
+      "id": 8,
+      "key": "mapo_tofu",
+      "display_name": "Mapo tofu",
+      "uec_ids": [
+        64
+      ]
+    },
+    {
+      "id": 9,
+      "key": "nikuman",
+      "display_name": "Nikuman",
+      "uec_ids": [
+        81,
+        212
+      ]
+    },
+    {
+      "id": 10,
+      "key": "fish_teriyaki",
+      "display_name": "Ikan teriyaki",
+      "uec_ids": [
+        44
+      ]
+    },
+    {
+      "id": 11,
+      "key": "miso_soup",
+      "display_name": "Sup miso",
+      "uec_ids": [
+        36
+      ]
+    },
+    {
+      "id": 12,
+      "key": "tendon",
+      "display_name": "Tendon",
+      "uec_ids": [
+        10
+      ]
+    },
+    {
+      "id": 13,
+      "key": "oyakodon",
+      "display_name": "Oyakodon",
+      "uec_ids": [
+        4
+      ]
+    },
+    {
+      "id": 14,
+      "key": "gyudon",
+      "display_name": "Gyudon",
+      "uec_ids": [
+        92
+      ]
+    },
+    {
+      "id": 15,
+      "key": "karaage",
+      "display_name": "Karaage",
+      "uec_ids": [
+        55
+      ]
+    },
+    {
+      "id": 16,
+      "key": "yakitori",
+      "display_name": "Yakitori",
+      "uec_ids": [
+        65
+      ]
+    },
+    {
+      "id": 17,
+      "key": "udon",
+      "display_name": "Udon",
+      "uec_ids": [
+        20,
+        21
+      ]
+    },
+    {
+      "id": 18,
+      "key": "rice",
+      "display_name": "Nasi putih",
+      "uec_ids": [
+        1
+      ]
+    },
+    {
+      "id": 19,
+      "key": "sashimi",
+      "display_name": "Sashimi",
+      "uec_ids": [
+        48,
+        76
+      ]
+    },
+    {
+      "id": 20,
+      "key": "grilled_salmon",
+      "display_name": "Salmon panggang",
+      "uec_ids": [
+        46,
+        250
+      ]
+    },
+    {
+      "id": 21,
+      "key": "grilled_sanma",
+      "display_name": "Sanma panggang",
+      "uec_ids": [
+        49
+      ]
+    },
+    {
+      "id": 22,
+      "key": "hiyayakko",
+      "display_name": "Hiyayakko",
+      "uec_ids": [
+        70,
+        136
+      ]
+    },
+    {
+      "id": 23,
+      "key": "green_salad",
+      "display_name": "Salad sayur",
+      "uec_ids": [
+        87,
+        154
+      ]
+    }
+  ]
+}

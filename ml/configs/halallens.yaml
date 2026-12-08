@@ -1,0 +1,30 @@
+# Dibuat otomatis oleh ml/scripts/prepare_data.py. Jangan diedit manual.
+path: /content/halallens-jp/ml/datasets/yolo
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: katsudon
+  1: tonkatsu
+  2: gyoza
+  3: shogayaki
+  4: subuta
+  5: kakuni
+  6: tonjiru
+  7: ramen
+  8: mapo_tofu
+  9: nikuman
+  10: fish_teriyaki
+  11: miso_soup
+  12: tendon
+  13: oyakodon
+  14: gyudon
+  15: karaage
+  16: yakitori
+  17: udon
+  18: rice
+  19: sashimi
+  20: grilled_salmon
+  21: grilled_sanma
+  22: hiyayakko
+  23: green_salad
