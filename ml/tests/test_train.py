@@ -75,6 +75,22 @@ def test_run_lama_boleh_ditimpa_dengan_exist_ok(tmp_path: Path) -> None:
     train.check_run_dir(args)  # tidak raise
 
 
+def test_default_optimizer_bukan_auto() -> None:
+    args = train.parse_args([])
+
+    assert args.optimizer == "SGD"
+    assert args.min_map50 == 0.0
+
+
+def test_validasi_map50_gagal_jika_di_bawah_batas() -> None:
+    with pytest.raises(SystemExit, match="mAP50"):
+        train.check_map50(0.0, 0.01)
+
+
+def test_validasi_map50_lolos_jika_memenuhi_batas() -> None:
+    train.check_map50(0.25, 0.01)  # tidak raise
+
+
 def test_resume_tidak_terhalang_cek_folder_run(tmp_path: Path) -> None:
     run = tmp_path / "runs" / "y11s_640"
     weights_dir = run / "weights"
@@ -86,3 +102,19 @@ def test_resume_tidak_terhalang_cek_folder_run(tmp_path: Path) -> None:
     )
 
     train.check_run_dir(args)  # tidak raise
+
+
+def test_default_optimizer_bukan_auto() -> None:
+    args = train.parse_args([])
+
+    assert args.optimizer == "SGD"
+    assert args.min_map50 == 0.0
+
+
+def test_validasi_map50_gagal_jika_di_bawah_batas() -> None:
+    with pytest.raises(SystemExit, match="mAP50"):
+        train.check_map50(0.0, 0.01)
+
+
+def test_validasi_map50_lolos_jika_memenuhi_batas() -> None:
+    train.check_map50(0.25, 0.01)  # tidak raise

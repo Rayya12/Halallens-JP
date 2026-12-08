@@ -55,6 +55,15 @@ def start_weights(args: argparse.Namespace) -> tuple[str, bool]:
     return str(last), True
 
 
+def check_map50(map50: float, min_map50: float) -> None:
+    """Hentikan jika mAP50 di bawah ambang minimum agar model kosong tidak diekspor."""
+    if min_map50 > 0 and map50 < min_map50:
+        raise SystemExit(
+            f"Training gagal belajar: mAP50={map50:.4f} < min_map50={min_map50:.4f}. "
+            "Periksa train_batch0.jpg dan labels.jpg sebelum ekspor ONNX."
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     check_run_dir(args)
@@ -68,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         epochs=args.epochs,
         patience=args.patience,
         batch=args.batch,
+        optimizer=args.optimizer,
         seed=args.seed,
         deterministic=True,
         project=str(args.project),
@@ -76,9 +86,11 @@ def main(argv: list[str] | None = None) -> int:
         resume=resume,
     )
     metrics = model.val(split="test")
-    print("mAP50:", float(metrics.box.map50))
+    map50 = float(metrics.box.map50)
+    print("mAP50:", map50)
     print("mAP50-95:", float(metrics.box.map))
     print("bobot terbaik:", args.project / args.name / "weights" / "best.pt")
+    check_map50(map50, args.min_map50)
     return 0
 
 
@@ -90,6 +102,13 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--patience", type=int, default=20)
     parser.add_argument("--batch", type=int, default=-1, help="-1 = otomatis sesuai VRAM")
+    parser.add_argument("--optimizer", default="SGD", help="Optimizer Ultralytics (mis. SGD, AdamW)")
+    parser.add_argument(
+        "--min-map50",
+        type=float,
+        default=0.0,
+        help="Gagal jika mAP50 test di bawah nilai ini (0 = nonaktif)",
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--project", type=Path, default=REPO_ROOT / "ml" / "runs")
     parser.add_argument("--name", default="y11s_640")
