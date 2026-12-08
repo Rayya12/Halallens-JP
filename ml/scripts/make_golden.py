@@ -85,8 +85,9 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
         if args.copy_images:
-            args.out_dir.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, args.out_dir / path.name)
+            image_dir = args.out / "images"
+            image_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, image_dir / path.name)
 
     args.out.mkdir(parents=True, exist_ok=True)
     args.out.joinpath("golden.json").write_text(
@@ -105,10 +106,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--images", type=Path, default=REPO_ROOT / "ml" / "datasets" / "yolo" / "images"
     )
     parser.add_argument(
-        "--splits", type=Path, default=REPO_ROOT / "ml" / "datasets" / "yolo" / "splits"
-    )
-    parser.add_argument(
-        "--out-dir", type=Path, default=REPO_ROOT / "web" / "tests" / "golden"
+        "--splits", type=Path, default=REPO_ROOT / "ml" / "datasets" / "splits"
     )
     parser.add_argument("--out", type=Path, default=REPO_ROOT / "web" / "tests" / "golden")
     parser.add_argument("--limit", type=int, default=10)
@@ -118,7 +116,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--copy-images",
         action="store_true",
-        help="Salin gambar ke out-dir (perhatikan lisensi research only).",
+        help=(
+            "Salin gambar test ke <out>/images supaya tes TypeScript bisa jalan. "
+            "Folder itu di-.gitignore (lisensi research only)."
+        ),
     )
     return parser.parse_args(argv)
 

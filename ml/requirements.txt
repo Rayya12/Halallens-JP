@@ -1,5 +1,6 @@
 ultralytics
 pycocotools
 transformers
+huggingface_hub
 pandas
 pytest

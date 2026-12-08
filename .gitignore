@@ -33,6 +33,9 @@ runs/
 # Model ONNX: simpan lewat Git LFS atau unduh terpisah
 web/models/*.onnx
 
+# Gambar golden (UECFOOD-256, research only) — salin lewat make_golden.py --copy-images
+web/tests/golden/images/
+
 # --- Rahasia & lokal ---
 .env
 .env.*

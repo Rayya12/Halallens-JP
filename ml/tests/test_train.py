@@ -1,0 +1,88 @@
+"""Tes argumen dan logika resume di train.py (tanpa menjalankan training)."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "ml" / "scripts"))
+
+import train  # noqa: E402
+
+
+def test_default_memakai_bobot_coco_tanpa_resume() -> None:
+    args = train.parse_args([])
+
+    weights, resume = train.start_weights(args)
+
+    assert weights == "yolo11s.pt"
+    assert resume is False
+
+
+def test_default_tidak_menimpa_run_lama() -> None:
+    assert train.parse_args([]).exist_ok is False
+    assert train.parse_args(["--exist-ok"]).exist_ok is True
+
+
+def test_resume_memakai_last_pt_di_folder_run(tmp_path: Path) -> None:
+    run = tmp_path / "runs" / "y11s_640"
+    weights_dir = run / "weights"
+    weights_dir.mkdir(parents=True)
+    last = weights_dir / "last.pt"
+    last.write_bytes(b"dummy")
+
+    args = train.parse_args(
+        ["--project", str(tmp_path / "runs"), "--name", "y11s_640", "--resume"]
+    )
+
+    assert train.start_weights(args) == (str(last), True)
+
+
+def test_resume_tanpa_checkpoint_berhenti(tmp_path: Path) -> None:
+    args = train.parse_args(
+        ["--project", str(tmp_path), "--name", "tidak_ada", "--resume"]
+    )
+
+    with pytest.raises(SystemExit, match="last.pt"):
+        train.start_weights(args)
+
+
+def test_run_lama_tidak_ditimpa_tanpa_izin(tmp_path: Path) -> None:
+    run = tmp_path / "runs" / "y11s_640"
+    run.mkdir(parents=True)
+    (run / "args.yaml").write_text("data: configs/halallens.yaml\n", encoding="utf-8")
+
+    args = train.parse_args(
+        ["--project", str(tmp_path / "runs"), "--name", "y11s_640"]
+    )
+
+    with pytest.raises(SystemExit, match="--exist-ok"):
+        train.check_run_dir(args)
+
+
+def test_run_lama_boleh_ditimpa_dengan_exist_ok(tmp_path: Path) -> None:
+    run = tmp_path / "runs" / "y11s_640"
+    run.mkdir(parents=True)
+    (run / "args.yaml").write_text("data: configs/halallens.yaml\n", encoding="utf-8")
+
+    args = train.parse_args(
+        ["--project", str(tmp_path / "runs"), "--name", "y11s_640", "--exist-ok"]
+    )
+
+    train.check_run_dir(args)  # tidak raise
+
+
+def test_resume_tidak_terhalang_cek_folder_run(tmp_path: Path) -> None:
+    run = tmp_path / "runs" / "y11s_640"
+    weights_dir = run / "weights"
+    weights_dir.mkdir(parents=True)
+    (weights_dir / "last.pt").write_bytes(b"dummy")
+
+    args = train.parse_args(
+        ["--project", str(tmp_path / "runs"), "--name", "y11s_640", "--resume"]
+    )
+
+    train.check_run_dir(args)  # tidak raise
