@@ -32,13 +32,12 @@ Semua kode ada di satu repo Git dengan dua folder kerja (`ml/` dan `web/`) dan s
 | Training | Python 3.11, `ultralytics` (YOLO11), Google Colab GPU | Bobot awal `yolo11s.pt` pra-latih COCO |
 | Pembanding | Grounding DINO via Hugging Face `transformers` | Zero-shot, prompt nama hidangan |
 | Evaluasi | `pycocotools` / validator Ultralytics, `pandas` | Output JSON untuk halaman `/evaluasi` |
-| Agen koding | OpenCode (agen Plan + Build) | Instruksi proyek di `AGENTS.md` |
+| Agen koding | Antigravity | Instruksi proyek di `AGENTS.md`, skill di `.agents/skills/` |
 
 ```text
 halallens-jp/
-├─ AGENTS.md              # aturan proyek untuk OpenCode
-├─ opencode.json          # konfigurasi agen & izin
-├─ .opencode/agents/      # agen kustom (mis. reviewer)
+├─ AGENTS.md              # aturan proyek untuk Antigravity
+├─ .agents/skills/        # skill kustom (mis. reviewer)
 ├─ docs/                  # proposal, keputusan, catatan fase
 ├─ data/
 │  ├─ classes.json        # 24 kelas: id, key, display_name, uec_ids
@@ -71,18 +70,16 @@ halallens-jp/
    └─ tests/golden/        # gambar + JSON dari make_golden.py
 ```
 
-## Fase 0: setup repo dan OpenCode
+## Fase 0: setup repo dan Antigravity
 
-Fase ini selesai jika repo kosong sudah punya `AGENTS.md`, `opencode.json`, dan kerangka folder, serta OpenCode bisa menjalankan `npm run build` di `web/` tanpa error.
+Fase ini selesai jika repo kosong sudah punya `AGENTS.md`, skill `reviewer`, dan kerangka folder, serta agen bisa menjalankan `npm run build` di `web/` tanpa error.
 
 - [x] Buat repo `halallens-jp`, inisialisasi Git, tambahkan `.gitignore` (Python, Node, `*.pt`, `datasets/`, `runs/`).
-- [x] Jalankan `opencode` di root repo, hubungkan provider model dengan `/connect`, lalu `buat AGENTS.md (pakai /init jika muncul saat mengetik /, atau langsung salin draf di bawah)`.
+- [x] Siapkan workspace Antigravity di root repo dan buat `AGENTS.md`.
 - [x] Ganti isi `AGENTS.md` dengan draf di bawah (lalu sesuaikan).
-- [x] Tambahkan `opencode.json` dan agen `reviewer` read-only.
-- [x] Dengan agen Build, buat kerangka `web/` (`create-next-app` TypeScript + Tailwind + App Router) dan `ml/` (requirements + folder skrip).
+- [x] Tambahkan skill `reviewer` read-only di `.agents/skills/reviewer/SKILL.md`.
+- [x] Buat kerangka `web/` (`create-next-app` TypeScript + Tailwind + App Router) dan `ml/` (requirements + folder skrip).
 - [x] Commit pertama.
-
-Cek versi OpenCode Anda (`opencode --version`). Dokumentasi resminya kini punya versi V1 dan V2, dan format konfigurasi agen bisa sedikit berbeda antarversi.
 
 **Draf `AGENTS.md`:**
 
@@ -114,36 +111,12 @@ Deteksi hidangan Jepang (YOLOv11, 24 kelas UECFOOD-256) + status halal MERAH/KUN
 - Teks UI dalam Bahasa Indonesia.
 ```
 
-**Draf `opencode.json`** (agen Build diminta konfirmasi sebelum perintah yang berisiko):
-
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "instructions": ["docs/rencana.md"],
-  "agent": {
-    "build": {
-      "permission": {
-        "bash": {
-          "*": "ask",
-          "npm run *": "allow",
-          "npx vitest*": "allow",
-          "git status": "allow",
-          "git diff*": "allow"
-        }
-      }
-    }
-  }
-}
-```
-
-**Agen reviewer** di `.opencode/agents/reviewer.md`:
+**Skill reviewer** di `.agents/skills/reviewer/SKILL.md`:
 
 ```markdown
 ---
+name: reviewer
 description: Meninjau perubahan kode HalalLens-JP tanpa mengedit file
-mode: subagent
-permission:
-  edit: deny
 ---
 Tinjau diff terakhir. Fokus: (1) apakah ada jalur kode yang bisa membuat hidangan MERAH tampil HIJAU, (2) konsistensi urutan kelas dengan data/classes.json, (3) validasi input di /api/detect, (4) tes yang hilang. Beri temuan berurutan dari yang paling berbahaya.
 ```
@@ -359,21 +332,21 @@ Tabel hasil yang akan diisi:
 | Grounding DINO tiny (nama UEC) |  |  |  |  |  |  |
 | Grounding DINO tiny (nama deskriptif) |  |  |  |  |  |  |
 
-## Cara kerja dengan OpenCode
+## Cara kerja dengan Antigravity
 
-Pakai OpenCode untuk tugas kecil dengan target yang bisa dicek mesin (tes lulus, build sukses, skema JSON cocok). Hindari memberi satu perintah besar seperti "buatkan seluruh aplikasi". OpenCode punya dua agen utama bawaan: **Plan** (tidak mengedit file, untuk merancang) dan **Build** (akses penuh, untuk mengerjakan). Pindah antarkeduanya dengan **Shift+Tab atau /agents (OpenCode V2; di V1 tombolnya Tab)**.
+Pakai Antigravity untuk tugas kecil dengan target yang bisa dicek mesin (tes lulus, build sukses, skema JSON cocok). Hindari memberi satu perintah besar seperti "buatkan seluruh aplikasi". Gunakan `/plan` saat ingin merancang sebelum mengeksekusi perubahan kode.
 
 Siklus per tugas:
 
-1. **Plan**: jelaskan tugasnya, minta rencana file yang akan diubah + tes yang akan ditulis. Koreksi rencananya sebelum lanjut.
-2. **Build**: minta kerjakan sesuai rencana, tulis tes dulu, lalu jalankan perintah cek dari `AGENTS.md` sampai lulus.
-3. **Review**: panggil `@reviewer` untuk meninjau diff, terutama jalur yang bisa membuat hidangan MERAH tampil HIJAU.
+1. **Plan (`/plan`)**: jelaskan tugasnya, minta rencana file yang akan diubah + tes yang akan ditulis. Koreksi rencananya sebelum lanjut.
+2. **Implement**: minta kerjakan sesuai rencana, tulis tes dulu, lalu jalankan perintah cek dari `AGENTS.md` sampai lulus.
+3. **Review**: aktifkan skill `reviewer` untuk meninjau diff, terutama jalur yang bisa membuat hidangan MERAH tampil HIJAU.
 4. **Anda cek sendiri** di browser, lalu commit. Satu tugas = satu commit, supaya mudah di-revert jika agen salah arah.
 
 Aturan praktis:
 
-- Ekspor dokumen ini ke Markdown dan simpan sebagai `docs/rencana.md`, karena `opencode.json` di atas memuatnya sebagai instruksi.
-- Satu sesi OpenCode per fase. Di awal sesi, sebut fase dan file yang relevan dengan `@path/ke/file`.
+- Simpan dokumen ini sebagai `docs/rencana.md`, dan rujuk dari `AGENTS.md` agar agen membacanya saat merencanakan fase baru.
+- Satu sesi per fase. Di awal sesi, sebut fase dan file yang relevan.
 - Isi `halal_kb.json` dan pilihan 24 kelas adalah keputusan domain: Anda yang memutuskan, agen hanya merapikan formatnya.
 - Agen tidak bisa menjalankan training Colab. Jalankan sendiri, lalu tempel log/metriknya ke sesi jika butuh analisis.
 - Jika agen berputar-putar pada error yang sama lebih dari 2 kali, hentikan, kembali ke Plan, dan minta ia menjelaskan penyebabnya dulu.
@@ -431,7 +404,7 @@ Selama minggu 2 dan 3, web dikembangkan dengan model dummy `yolo11n.onnx`; begit
 | Postprocess TS berbeda dari Python | Angka laporan tidak mencerminkan aplikasi | Golden test wajib lulus |
 | Foto restoran nyata berbeda dari UECFOOD-256 | Akurasi di lapangan turun | Uji 20–30 foto sendiri, masukkan ke evaluasi kualitatif |
 | Lisensi dataset research only | Tidak boleh dipakai komersial atau diunggah ulang | Jangan commit dataset, cantumkan sitasi Kawano & Yanai (2014) |
-| Agen mengubah kode di luar tugas | Regresi diam-diam | Satu tugas satu commit, `@reviewer`, izin bash `ask` |
+| Agen mengubah kode di luar tugas | Regresi diam-diam | Satu tugas satu commit, skill `reviewer`, konfirmasi sandbox |
 
 ### Definition of done
 
@@ -446,8 +419,8 @@ Selama minggu 2 dan 3, web dikembangkan dengan model dummy `yolo11n.onnx`; begit
 
 ### Sumber
 
-- [OpenCode: Agents](https://opencode.ai/docs/agents/)
-- [OpenCode: Instructions (AGENTS.md)](https://opencode.ai/docs/rules/)
+- [Antigravity: Rules](https://antigravity.google/docs/rules)
+- [Antigravity: Skills](https://antigravity.google/docs/skills)
 - [Ultralytics: ONNX export](https://docs.ultralytics.com/integrations/onnx/)
 - [Hugging Face: hieupth/uec256\_384](https://huggingface.co/datasets/hieupth/uec256_384)
 - [Versio.io: versi Next.js terbaru](https://www.versio.io/en/product-release-end-of-life-eol-vercel-nextjs.html)

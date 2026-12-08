@@ -6,6 +6,7 @@ Deteksi hidangan Jepang (YOLOv11, 24 kelas UECFOOD-256) + status halal MERAH/KUN
 - web/  Next.js 16 App Router (TypeScript). Inferensi ONNX di app/api/detect/route.ts (runtime nodejs).
 - ml/   Python 3.11 + ultralytics. Data, training, ekspor, evaluasi.
 - data/ classes.json dan halal_kb.json = SATU-SATUNYA sumber kelas & status. Dipakai web dan ml.
+- docs/rencana.md = rencana arsitektur & fase proyek (baca saat merencanakan fase baru).
 
 ## Perintah
 - web: cd web && npm run lint && npm run typecheck && npm test && npm run build
