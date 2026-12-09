@@ -15,13 +15,37 @@
       "file": "0048196f3cf7.jpg",
       "width": 384,
       "height": 384,
-      "detections": []
+      "detections": [
+        {
+          "class_id": 21,
+          "class_key": "grilled_sanma",
+          "confidence": 0.826259,
+          "box": [
+            0.0,
+            50.101,
+            382.487,
+            331.968
+          ]
+        }
+      ]
     },
     {
       "file": "00485a1e4b3c.jpg",
       "width": 384,
       "height": 384,
-      "detections": []
+      "detections": [
+        {
+          "class_id": 8,
+          "class_key": "mapo_tofu",
+          "confidence": 0.964063,
+          "box": [
+            0.0,
+            42.675,
+            384.0,
+            336.643
+          ]
+        }
+      ]
     },
     {
       "file": "0052e36bae36.jpg",
