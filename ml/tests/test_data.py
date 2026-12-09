@@ -139,3 +139,11 @@ def test_kebijakan_data_valid(classes: list[dict[str, Any]], kb: dict[str, dict[
         if kb[entry["key"]]["status"] != "MERAH"
     }
     assert not (set(watchlist) & kelas_non_merah)
+
+
+def test_thresholds_valid() -> None:
+    thresholds = _read_json("thresholds.json")
+    assert 0 < float(thresholds["T_RED"]) < 1
+    assert 0 < float(thresholds["T_UNSURE"]) < 1
+    assert 0 < float(thresholds["conf_threshold"]) < 1
+    assert 0 < float(thresholds["iou_threshold"]) < 1

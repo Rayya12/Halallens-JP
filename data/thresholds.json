@@ -1,0 +1,8 @@
+{
+  "T_RED": 0.2,
+  "T_UNSURE": 0.5,
+  "conf_threshold": 0.25,
+  "iou_threshold": 0.45,
+  "calibrated_on": "initial_default",
+  "note": "Nilai awal sebelum kalibrasi pada split val untuk memaksimalkan recall MERAH."
+}
