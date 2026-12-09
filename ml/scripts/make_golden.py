@@ -42,15 +42,23 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"Model ONNX tidak ditemukan: {args.model}")
     from ultralytics import YOLO  # impor lambat: tes tidak butuh ultralytics
 
-    model = YOLO(str(args.model))
-    results = model.predict(
-        [str(path) for path in images],
-        imgsz=args.imgsz,
-        conf=args.conf,
-        iou=args.iou,
-        agnostic_nms=True,
-        verbose=False,
-    )
+    model = YOLO(str(args.model), task="detect")
+    # best.onnx diekspor dengan batch tetap 1 (dynamic=False), sama seperti di web.
+    # Satu list berisi N gambar akan dikirim sebagai batch N dan ditolak ONNX Runtime,
+    # jadi prediksi dijalankan satu gambar per panggilan.
+    # device="cpu" agar hasil setara dengan onnxruntime-node (CPU) di Next.js.
+    results = [
+        model.predict(
+            str(path),
+            imgsz=args.imgsz,
+            conf=args.conf,
+            iou=args.iou,
+            agnostic_nms=True,
+            device="cpu",
+            verbose=False,
+        )[0]
+        for path in images
+    ]
 
     payload = {
         "model": args.model.as_posix(),
