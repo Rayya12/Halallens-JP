@@ -137,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
         negative_fraction=negative_fraction,
     )
     print_summary(stats, min_boxes=min_boxes)
+    check_box_sizes(train)
 
     write_json(args.reports / "data_stats.json", stats)
     print(f"Statistik: {args.reports / 'data_stats.json'}")
@@ -389,34 +390,41 @@ def collect_split(
     return list(records.values()), dict(counters)
 
 
+MIN_BOX_PIXELS = 2.0
+
+
 def convert_bbox(
     bbox: Iterable[float], width: int, height: int, class_id: int
 ) -> Box | None:
+    """Ubah bbox COCO [x, y, w, h] menjadi YOLO (cx, cy, w, h) ternormalisasi.
+
+    Dataset `hieupth/uec256_384` menyimpan bbox sudah ternormalisasi 0-1
+    (bukan piksel), jadi nilai <= 1 diubah ke piksel dulu sebelum diproses.
+    Kotak dipotong ke dalam gambar dan kotak < 2 px dibuang.
+    """
     values = [float(value) for value in bbox]
-    if len(values) != 4:
+    if len(values) != 4 or width <= 0 or height <= 0:
         return None
     x, y, box_width, box_height = values
-    if box_width <= 0 or box_height <= 0 or width <= 0 or height <= 0:
+    if box_width <= 0 or box_height <= 0:
         return None
-    cx = clamp((x + box_width / 2) / width)
-    cy = clamp((y + box_height / 2) / height)
-    normalized_width = clamp(box_width / width)
-    normalized_height = clamp(box_height / height)
-    if normalized_width <= 0 or normalized_height <= 0:
+    if max(values) <= 1.0:
+        x, y = x * width, y * height
+        box_width, box_height = box_width * width, box_height * height
+    x1, y1 = max(0.0, x), max(0.0, y)
+    x2, y2 = min(float(width), x + box_width), min(float(height), y + box_height)
+    clipped_width, clipped_height = x2 - x1, y2 - y1
+    if clipped_width < MIN_BOX_PIXELS or clipped_height < MIN_BOX_PIXELS:
         return None
     return (
         int(class_id),
         (
-            round(cx, 6),
-            round(cy, 6),
-            round(normalized_width, 6),
-            round(normalized_height, 6),
+            round((x1 + clipped_width / 2) / width, 6),
+            round((y1 + clipped_height / 2) / height, 6),
+            round(clipped_width / width, 6),
+            round(clipped_height / height, 6),
         ),
     )
-
-
-def clamp(value: float) -> float:
-    return min(max(value, 0.0), 1.0)
 
 
 def dominant_class(record: ImageRecord) -> int:
@@ -555,6 +563,28 @@ def print_summary(stats: dict[str, Any], min_boxes: int) -> None:
         print(
             "Gambar berpantau babi yang sengaja tidak dipakai sebagai latar: "
             f"{stats['counters']['negatives.excluded_watchlist']}"
+        )
+
+
+def check_box_sizes(records: list[ImageRecord], min_median_pixels: float = 4.0) -> None:
+    """Gagal keras jika kotak terlalu kecil (tanda skala bbox salah)."""
+    widths: list[float] = []
+    heights: list[float] = []
+    for record in records:
+        for _, (_, _, box_width, box_height) in record.boxes:
+            widths.append(box_width * record.width)
+            heights.append(box_height * record.height)
+    if not widths:
+        raise SystemExit("Tidak ada kotak di split train. Periksa pemetaan kelas.")
+    widths.sort()
+    heights.sort()
+    median_width = widths[len(widths) // 2]
+    median_height = heights[len(heights) // 2]
+    print(f"\nmedian ukuran kotak train: {median_width:.1f} x {median_height:.1f} px")
+    if min(median_width, median_height) < min_median_pixels:
+        raise SystemExit(
+            f"Median ukuran kotak hanya {median_width:.1f} x {median_height:.1f} px. "
+            "Kemungkinan skala bbox salah (piksel vs ternormalisasi)."
         )
 
 
