@@ -1,5 +1,270 @@
-"""Mengevaluasi pembanding Grounding DINO secara zero-shot."""
+"""Mengevaluasi pembanding Grounding DINO secara zero-shot (Lapis 1).
+
+Mendukung dua varian prompt sesuai `docs/rencana.md`:
+1. `uec`: nama kategori UECFOOD-256 asli (dari `data/uec256_categories.csv`).
+2. `descriptive`: nama deskriptif bahasa Inggris untuk 24 kelas.
+
+Menghitung mAP@0.5 dan mAP@0.5:0.95 via `pycocotools` pada ground truth test
+yang sama dengan `eval_yolo.py`, mencatat waktu inferensi (ms/gambar), dan
+menyimpan prediksi ke JSON untuk `eval_status.py`.
+
+Contoh di Colab:
+    python scripts/eval_gdino.py --prompt-variant uec --dataset-dir datasets/yolo --split test \
+        --out-preds reports/gdino_uec_preds_test.json --out-metrics reports/gdino_uec_metrics_test.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import sys
+import time
+from pathlib import Path
+from typing import Any, Sequence
+
+from eval_coco import compute_coco_metrics, load_split_gt, preds_to_coco_results
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_DATA_DIR = REPO_ROOT / "data"
+DEFAULT_MODEL_ID = "IDEA-Research/grounding-dino-tiny"
+
+DESCRIPTIVE_PROMPTS: dict[str, str] = {
+    "katsudon": "katsudon, pork cutlet rice bowl",
+    "tonkatsu": "tonkatsu, breaded deep fried pork cutlet",
+    "gyoza": "gyoza, pan fried dumplings",
+    "shogayaki": "shogayaki, ginger pork stir fry",
+    "subuta": "subuta, sweet and sour pork",
+    "kakuni": "kakuni, braised pork belly",
+    "tonjiru": "tonjiru, pork miso soup",
+    "ramen": "ramen, japanese noodle soup",
+    "mapo_tofu": "mapo tofu, spicy chili tofu",
+    "nikuman": "nikuman, steamed pork bun",
+    "fish_teriyaki": "teriyaki grilled fish",
+    "miso_soup": "miso soup in bowl",
+    "tendon": "tendon, tempura rice bowl",
+    "oyakodon": "oyakodon, chicken and egg rice bowl",
+    "gyudon": "gyudon, beef rice bowl",
+    "karaage": "karaage, japanese fried chicken",
+    "yakitori": "yakitori, grilled chicken skewers",
+    "udon": "udon, thick noodle soup",
+    "rice": "steamed white rice bowl",
+    "sashimi": "sashimi, sliced raw fish",
+    "grilled_salmon": "grilled salmon fillet",
+    "grilled_sanma": "grilled pacific saury fish",
+    "hiyayakko": "hiyayakko, cold tofu",
+    "green_salad": "green vegetable salad",
+}
 
 
-def main() -> None:
-    pass
+def _normalize_phrase(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s-]", " ", text.lower())).strip()
+
+
+def load_uec_names(data_dir: Path = DEFAULT_DATA_DIR) -> dict[int, str]:
+    """Memuat pemetaan uec_id -> nama kategori dari data/uec256_categories.csv."""
+    csv_path = data_dir / "uec256_categories.csv"
+    with csv_path.open(encoding="utf-8", newline="") as handle:
+        return {int(row["uec_id"]): row["uec_name"] for row in csv.DictReader(handle)}
+
+
+def build_prompt_and_mapping(
+    classes: Sequence[dict[str, Any]],
+    variant: str,
+    data_dir: Path = DEFAULT_DATA_DIR,
+) -> tuple[str, dict[str, int]]:
+    """Membangun string prompt Grounding DINO dan peta frasa -> class_id."""
+    phrase_to_class: dict[str, int] = {}
+    phrases: list[str] = []
+
+    if variant == "uec":
+        uec_names = load_uec_names(data_dir)
+        for entry in classes:
+            cid = int(entry["id"])
+            for uid in entry["uec_ids"]:
+                raw_name = uec_names[int(uid)]
+                norm = _normalize_phrase(raw_name)
+                if norm and norm not in phrase_to_class:
+                    phrase_to_class[norm] = cid
+                    phrases.append(norm)
+    elif variant == "descriptive":
+        for entry in classes:
+            cid = int(entry["id"])
+            key = entry["key"]
+            phrase = DESCRIPTIVE_PROMPTS.get(key, entry["display_name"])
+            norm = _normalize_phrase(phrase)
+            phrase_to_class[norm] = cid
+            phrases.append(norm)
+    else:
+        raise ValueError(f"Varian prompt tidak dikenal: {variant}")
+
+    prompt = " . ".join(phrases) + " ."
+    return prompt, phrase_to_class
+
+
+def map_label_to_class_id(label: str, phrase_to_class: dict[str, int]) -> int | None:
+    """Memetakan label teks hasil Grounding DINO kembali ke class_id (0..23)."""
+    norm = _normalize_phrase(label)
+    if not norm:
+        return None
+    if norm in phrase_to_class:
+        return phrase_to_class[norm]
+
+    # Urutkan frasa terpanjang lebih dulu agar "pork cutlet on rice" menang atas "pork cutlet"
+    sorted_phrases = sorted(phrase_to_class.keys(), key=len, reverse=True)
+    for phrase in sorted_phrases:
+        if phrase in norm or norm in phrase:
+            return phrase_to_class[phrase]
+
+    # Fallback kecocokan token terbanyak
+    norm_tokens = set(norm.split())
+    best_cid: int | None = None
+    best_overlap = 0
+    for phrase in sorted_phrases:
+        overlap = len(norm_tokens & set(phrase.split()))
+        if overlap > best_overlap:
+            best_overlap = overlap
+            best_cid = phrase_to_class[phrase]
+    return best_cid if best_overlap > 0 else None
+
+
+def _run_gdino_predictions(
+    model_id: str,
+    prompt: str,
+    phrase_to_class: dict[str, int],
+    images_dir: Path,
+    image_names: Sequence[str],
+    *,
+    box_threshold: float,
+    text_threshold: float,
+    device: str | None,
+) -> tuple[dict[str, list[dict[str, Any]]], float]:
+    import torch
+    from PIL import Image, ImageOps
+    from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
+
+    target_device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+    processor = AutoProcessor.from_pretrained(model_id)
+    model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id).to(target_device)
+    model.eval()
+
+    preds_by_image: dict[str, list[dict[str, Any]]] = {}
+    total_ms = 0.0
+
+    for name in image_names:
+        img_path = images_dir / name
+        with Image.open(img_path) as raw_img:
+            img = ImageOps.exif_transpose(raw_img).convert("RGB")
+            orig_w, orig_h = img.size
+
+        inputs = processor(images=img, text=prompt, return_tensors="pt").to(target_device)
+        t0 = time.perf_counter()
+        with torch.no_grad():
+            outputs = model(**inputs)
+        if target_device.startswith("cuda"):
+            torch.cuda.synchronize()
+        total_ms += (time.perf_counter() - t0) * 1000.0
+
+        processed = processor.post_process_grounded_object_detection(
+            outputs,
+            inputs.input_ids,
+            box_threshold=box_threshold,
+            text_threshold=text_threshold,
+            target_sizes=[(orig_h, orig_w)],
+        )[0]
+
+        labels = processed.get("text_labels") or processed.get("labels", [])
+        boxes = processed["boxes"].tolist()
+        scores = processed["scores"].tolist()
+
+        items: list[dict[str, Any]] = []
+        for box, score, label in zip(boxes, scores, labels, strict=True):
+            cid = map_label_to_class_id(str(label), phrase_to_class)
+            if cid is None:
+                continue
+            x1 = max(0.0, min(float(orig_w), float(box[0])))
+            y1 = max(0.0, min(float(orig_h), float(box[1])))
+            x2 = max(0.0, min(float(orig_w), float(box[2])))
+            y2 = max(0.0, min(float(orig_h), float(box[3])))
+            if x2 <= x1 or y2 <= y1:
+                continue
+            items.append(
+                {
+                    "box": [round(x1, 3), round(y1, 3), round(x2, 3), round(y2, 3)],
+                    "class_id": cid,
+                    "confidence": round(float(score), 6),
+                }
+            )
+        preds_by_image[name] = items
+
+    ms_per_image = total_ms / len(image_names) if image_names else 0.0
+    return preds_by_image, round(ms_per_image, 3)
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Evaluasi zero-shot Grounding DINO Lapis 1.")
+    parser.add_argument("--model-id", default=DEFAULT_MODEL_ID, help="Hugging Face model ID.")
+    parser.add_argument("--prompt-variant", default="uec", choices=("uec", "descriptive"))
+    parser.add_argument("--dataset-dir", type=Path, default=REPO_ROOT / "ml" / "datasets" / "yolo")
+    parser.add_argument("--split", default="test", choices=("train", "val", "test"))
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser.add_argument("--box-threshold", type=float, default=0.1)
+    parser.add_argument("--text-threshold", type=float, default=0.1)
+    parser.add_argument("--device", default=None)
+    parser.add_argument("--out-preds", type=Path, required=True)
+    parser.add_argument("--out-metrics", type=Path)
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
+    classes = json.loads((args.data_dir / "classes.json").read_text(encoding="utf-8"))
+    prompt, phrase_to_class = build_prompt_and_mapping(classes, args.prompt_variant, args.data_dir)
+    gt_by_image, _, coco_gt_dict = load_split_gt(args.dataset_dir, args.split, classes)
+    images_dir = args.dataset_dir / "images" / args.split
+    image_names = sorted(gt_by_image.keys())
+
+    preds_by_image, ms_per_image = _run_gdino_predictions(
+        args.model_id,
+        prompt,
+        phrase_to_class,
+        images_dir,
+        image_names,
+        box_threshold=args.box_threshold,
+        text_threshold=args.text_threshold,
+        device=args.device,
+    )
+
+    coco_results = preds_to_coco_results(preds_by_image, coco_gt_dict)
+    coco_metrics = compute_coco_metrics(coco_gt_dict, coco_results, classes)
+
+    preds_payload = {
+        "model": args.model_id,
+        "prompt_variant": args.prompt_variant,
+        "split": args.split,
+        "box_threshold": args.box_threshold,
+        "text_threshold": args.text_threshold,
+        "ms_per_image": ms_per_image,
+        "predictions": preds_by_image,
+    }
+    args.out_preds.parent.mkdir(parents=True, exist_ok=True)
+    args.out_preds.write_text(json.dumps(preds_payload, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    metrics_payload = {
+        "model": f"{args.model_id} ({args.prompt_variant})",
+        "split": args.split,
+        "images": len(image_names),
+        "ms_per_image": ms_per_image,
+        **coco_metrics,
+    }
+    print(json.dumps({"map50": metrics_payload["map50"], "map50_95": metrics_payload["map50_95"], "ms_per_image": ms_per_image}, indent=2))
+
+    if args.out_metrics is not None:
+        args.out_metrics.parent.mkdir(parents=True, exist_ok=True)
+        args.out_metrics.write_text(json.dumps(metrics_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
