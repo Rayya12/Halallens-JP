@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import inspect
 import json
 import re
 import sys
@@ -129,6 +130,26 @@ def map_label_to_class_id(label: str, phrase_to_class: dict[str, int]) -> int | 
     return best_cid if best_overlap > 0 else None
 
 
+def _post_process_gdino(
+    processor: Any,
+    outputs: Any,
+    input_ids: Any,
+    *,
+    box_threshold: float,
+    text_threshold: float,
+    target_sizes: list[tuple[int, int]],
+) -> dict[str, Any]:
+    """Panggil post_process_grounded_object_detection kompatibel lintas versi transformers."""
+    params = inspect.signature(processor.post_process_grounded_object_detection).parameters
+    box_kwarg = "threshold" if "threshold" in params else "box_threshold"
+    kwargs: dict[str, Any] = {
+        box_kwarg: box_threshold,
+        "text_threshold": text_threshold,
+        "target_sizes": target_sizes,
+    }
+    return processor.post_process_grounded_object_detection(outputs, input_ids, **kwargs)[0]
+
+
 def _run_gdino_predictions(
     model_id: str,
     prompt: str,
@@ -166,13 +187,14 @@ def _run_gdino_predictions(
             torch.cuda.synchronize()
         total_ms += (time.perf_counter() - t0) * 1000.0
 
-        processed = processor.post_process_grounded_object_detection(
+        processed = _post_process_gdino(
+            processor,
             outputs,
             inputs.input_ids,
             box_threshold=box_threshold,
             text_threshold=text_threshold,
             target_sizes=[(orig_h, orig_w)],
-        )[0]
+        )
 
         labels = processed.get("text_labels") or processed.get("labels", [])
         boxes = processed["boxes"].tolist()
