@@ -64,6 +64,30 @@ def check_map50(map50: float, min_map50: float) -> None:
         )
 
 
+# Argumen augmentasi/loss opsional. Hanya diteruskan ke Ultralytics jika diisi,
+# sehingga run lama (R1) tetap bisa direproduksi persis dengan perintah semula.
+EXTRA_TRAIN_ARGS = (
+    "hsv_h",
+    "hsv_s",
+    "hsv_v",
+    "degrees",
+    "scale",
+    "mixup",
+    "erasing",
+    "cls",
+    "close_mosaic",
+)
+
+
+def extra_train_kwargs(args: argparse.Namespace) -> dict[str, float | int]:
+    """Kumpulkan hanya argumen opsional yang diisi pengguna."""
+    return {
+        name: getattr(args, name)
+        for name in EXTRA_TRAIN_ARGS
+        if getattr(args, name, None) is not None
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     check_run_dir(args)
@@ -84,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
         name=args.name,
         exist_ok=resume or args.exist_ok,
         resume=resume,
+        **extra_train_kwargs(args),
     )
     metrics = model.val(split="test")
     map50 = float(metrics.box.map50)
@@ -110,6 +135,20 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="Gagal jika mAP50 test di bawah nilai ini (0 = nonaktif)",
     )
     parser.add_argument("--seed", type=int, default=42)
+    aug = parser.add_argument_group(
+        "augmentasi dan loss (opsional; kosong = bawaan Ultralytics)"
+    )
+    aug.add_argument("--hsv-h", dest="hsv_h", type=float, help="Variasi hue (bawaan 0,015)")
+    aug.add_argument("--hsv-s", dest="hsv_s", type=float, help="Variasi saturasi (bawaan 0,7)")
+    aug.add_argument("--hsv-v", dest="hsv_v", type=float, help="Variasi kecerahan (bawaan 0,4)")
+    aug.add_argument("--degrees", type=float, help="Rotasi acak dalam derajat (bawaan 0)")
+    aug.add_argument("--scale", type=float, help="Variasi skala (bawaan 0,5)")
+    aug.add_argument("--mixup", type=float, help="Peluang mixup (bawaan 0)")
+    aug.add_argument("--erasing", type=float, help="Peluang random erasing (bawaan 0,4)")
+    aug.add_argument("--cls", type=float, help="Bobot loss klasifikasi (bawaan 0,5)")
+    aug.add_argument(
+        "--close-mosaic", dest="close_mosaic", type=int, help="Matikan mosaic di N epoch terakhir (bawaan 10)"
+    )
     parser.add_argument("--project", type=Path, default=REPO_ROOT / "ml" / "runs")
     parser.add_argument("--name", default="y11s_640")
     parser.add_argument(

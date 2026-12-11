@@ -1,68 +1,70 @@
 "use client";
 
-import { useState } from "react";
 import type { DishResult } from "@/lib/halal/types";
 import { StatusBadge } from "./StatusBadge";
+import { STATUS_META } from "./statusMeta";
 
 interface DishCardProps {
   dish: DishResult;
+  index: number;
+  active: boolean;
+  onActivate: (index: number | null) => void;
+  onAskStaff: (dish: DishResult) => void;
 }
 
-export function DishCard({ dish }: DishCardProps) {
-  const [showAskStaff, setShowAskStaff] = useState(false);
+export function DishCard({ dish, index, active, onActivate, onAskStaff }: DishCardProps) {
+  const meta = STATUS_META[dish.status];
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="text-base font-semibold text-zinc-900">
-            {dish.display_name}{" "}
-            <span className="ml-1 text-sm font-normal text-zinc-500">
-              {dish.name_ja}
-            </span>
-          </h3>
-          <p className="text-xs text-zinc-500">
-            Keyakinan model: {(dish.confidence * 100).toFixed(1)}%
+    <li
+      id={`dish-${index}`}
+      onMouseEnter={() => onActivate(index)}
+      onMouseLeave={() => onActivate(null)}
+      onFocus={() => onActivate(index)}
+      className={`grid grid-cols-[auto_1fr] gap-x-3 rounded-xl bg-kami-raised p-4 transition-shadow ${
+        active ? "shadow-[0_0_0_2px_var(--color-ai-700)]" : "shadow-[0_0_0_1px_var(--color-ai-100)]"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`flex size-8 items-center justify-center rounded-lg text-sm font-extrabold ${meta.dot}`}
+      >
+        {index + 1}
+      </span>
+
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h3 className="text-base font-bold">{dish.display_name}</h3>
+          <span lang="ja" className="font-jp text-sm text-ai-500">
+            {dish.name_ja}
+          </span>
+        </div>
+
+        <div className="mt-1.5">
+          <StatusBadge status={dish.status} uncertain={dish.uncertain} />
+        </div>
+
+        <p className="mt-2.5 text-sm leading-relaxed text-ai-700">{dish.reason}</p>
+
+        {dish.escalated && (
+          <p className="mt-1.5 text-sm leading-relaxed text-kuning-ink">
+            Tampilannya mirip hidangan berbabi, jadi statusnya kami naikkan ke kuning.
           </p>
-        </div>
-        <StatusBadge status={dish.status} uncertain={dish.uncertain} />
-      </div>
-
-      <p className="mt-2.5 text-sm text-zinc-700">{dish.reason}</p>
-
-      {(dish.escalated || dish.uncertain) && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {dish.escalated && (
-            <span className="rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
-              Eskalasi keselamatan aktif
-            </span>
-          )}
-          {dish.uncertain && (
-            <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 border border-zinc-200">
-              Label: Tidak yakin
-            </span>
-          )}
-        </div>
-      )}
-
-      <div className="mt-3">
-        <button
-          type="button"
-          onClick={() => setShowAskStaff((prev) => !prev)}
-          className="rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 transition-colors"
-        >
-          {showAskStaff ? "Tutup pertanyaan pelayan" : "Tanya pelayan (Bahasa Jepang)"}
-        </button>
-
-        {showAskStaff && (
-          <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-900">
-            <p className="text-xs font-medium text-zinc-500">
-              Tunjukkan kalimat ini ke pelayan:
-            </p>
-            <p className="mt-1 text-base font-medium">{dish.ask_staff}</p>
-          </div>
         )}
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onAskStaff(dish)}
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-ai-900 shadow-[inset_0_0_0_1.5px_var(--color-ai-300)] transition-colors hover:bg-ai-100"
+          >
+            Tanya pelayan
+          </button>
+          <span className="text-xs text-ai-500">
+            Keyakinan model {Math.round(dish.confidence * 100)}%
+          </span>
+        </div>
       </div>
-    </div>
+    </li>
   );
 }

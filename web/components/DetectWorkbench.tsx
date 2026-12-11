@@ -1,21 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { DetectResponse, HalalStatus } from "@/lib/halal/types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { DetectResponse, DishResult, HalalStatus } from "@/lib/halal/types";
+import { AskStaffSheet } from "./AskStaffSheet";
 import { DishCard } from "./DishCard";
 import { ImageCanvas } from "./ImageCanvas";
+import { DISCLAIMER, STATUS_META, STATUS_ORDER } from "./statusMeta";
 
-const BANNER_STYLES: Record<HalalStatus, string> = {
-  MERAH: "border-red-300 bg-red-50 text-red-900",
-  KUNING: "border-amber-300 bg-amber-50 text-amber-900",
-  HIJAU: "border-emerald-300 bg-emerald-50 text-emerald-900",
-};
+const MAX_BYTES = 10 * 1024 * 1024;
 
-const BANNER_TEXT: Record<HalalStatus, string> = {
-  MERAH: "Peringatan MERAH: Terdeteksi hidangan yang umumnya mengandung babi atau bahan haram.",
-  KUNING: "Perhatian KUNING: Ada hidangan yang perlu dikonfirmasi bahannya ke pelayan.",
-  HIJAU: "Status HIJAU: Tidak terdeteksi hidangan berbabi/beralkohol pada daftar kelas.",
-};
+const LEGEND: { status: HalalStatus; examples: string }[] = [
+  { status: "MERAH", examples: "katsudon, gyoza, ramen" },
+  { status: "KUNING", examples: "ikan teriyaki, sup miso, udon" },
+  { status: "HIJAU", examples: "nasi, sashimi, salmon panggang" },
+];
 
 export function DetectWorkbench() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -23,55 +21,122 @@ export function DetectWorkbench() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [askDish, setAskDish] = useState<DishResult | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     return () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-      }
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
+
+  // Urutkan dari yang paling berisiko supaya hidangan merah terbaca lebih dulu.
+  const dishes = useMemo(() => {
+    if (!result) return [];
+    return [...result.dishes].sort(
+      (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.confidence - a.confidence,
+    );
+  }, [result]);
 
   async function handleFile(file: File) {
     setError(null);
     setResult(null);
+    setActiveIndex(null);
 
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
+    if (!file.type.startsWith("image/")) {
+      setError("File ini bukan gambar. Pilih foto JPG, PNG, atau WebP.");
+      return;
     }
-    const nextUrl = URL.createObjectURL(file);
-    setPreviewUrl(nextUrl);
+    if (file.size > MAX_BYTES) {
+      setError("Foto lebih dari 10 MB. Pilih foto yang lebih kecil atau kurangi resolusinya.");
+      return;
+    }
+
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(URL.createObjectURL(file));
     setLoading(true);
 
+    let res: Response;
     try {
       const formData = new FormData();
       formData.append("image", file);
+      res = await fetch("/api/detect", { method: "POST", body: formData });
+    } catch {
+      setError("Tidak bisa menghubungi server. Pastikan npm run dev masih berjalan di terminal, lalu coba lagi.");
+      setLoading(false);
+      return;
+    }
 
-      const res = await fetch("/api/detect", {
-        method: "POST",
-        body: formData,
-      });
-      const data = (await res.json()) as DetectResponse & { error?: string };
-
-      if (!res.ok) {
-        setError(data.error ?? `Gagal memproses gambar (HTTP ${res.status}).`);
+    try {
+      let data: (DetectResponse & { error?: string }) | null = null;
+      try {
+        data = (await res.json()) as DetectResponse & { error?: string };
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data) {
+        setError(
+          data?.error ??
+            `Server membalas dengan error (HTTP ${res.status}). Lihat pesan error di terminal tempat npm run dev berjalan.`,
+        );
         return;
       }
-
       setResult(data);
-    } catch {
-      setError("Terjadi gangguan jaringan saat mengirim gambar ke server.");
     } finally {
       setLoading(false);
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <div
+  function reset() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
+    setResult(null);
+    setError(null);
+    setActiveIndex(null);
+  }
+
+  function selectFromImage(index: number) {
+    setActiveIndex(index);
+    document.getElementById(`dish-${index}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  const pickers = (
+    <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void handleFile(file);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void handleFile(file);
+          e.target.value = "";
+        }}
+      />
+    </>
+  );
+
+  // ---------------------------------------------------------------- belum ada foto
+  if (!previewUrl) {
+    return (
+      <section
         onDragOver={(e) => {
           e.preventDefault();
           setDragging(true);
@@ -81,125 +146,164 @@ export function DetectWorkbench() {
           e.preventDefault();
           setDragging(false);
           const dropped = e.dataTransfer.files[0];
-          if (dropped) {
-            void handleFile(dropped);
-          }
+          if (dropped) void handleFile(dropped);
         }}
-        className={`rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
-          dragging
-            ? "border-zinc-900 bg-zinc-100"
-            : "border-zinc-300 bg-white"
+        className={`grid gap-8 rounded-3xl p-6 transition-colors sm:p-10 lg:grid-cols-[1.2fr_1fr] lg:items-center ${
+          dragging ? "bg-ai-100 shadow-[inset_0_0_0_3px_var(--color-ai-700)]" : "bg-kami-raised"
         }`}
       >
-        <p className="text-sm font-medium text-zinc-800">
-          Seret dan lepas foto hidangan ke sini, atau pilih dari perangkat
-        </p>
-        <p className="mt-1 text-xs text-zinc-500">
-          Format gambar umum (JPG, PNG, WebP), maksimal 10 MB
-        </p>
+        <div>
+          <h1 className="max-w-xl text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+            Foto makananmu, lalu lihat mana yang perlu dihindari.
+          </h1>
+          <p className="mt-4 max-w-lg text-base leading-relaxed text-ai-700 sm:text-lg">
+            HalalLens mengenali 24 hidangan Jepang di foto, lalu menandai tiap hidangan
+            dengan status dan kalimat Jepang untuk bertanya ke pelayan.
+          </p>
 
-        <div className="mt-4 flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 transition-colors"
-          >
-            Pilih Foto
-          </button>
-          <button
-            type="button"
-            onClick={() => cameraInputRef.current?.click()}
-            className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 transition-colors"
-          >
-            Ambil dari Kamera
-          </button>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              className="rounded-xl bg-ai-900 px-5 py-3.5 text-base font-bold text-white transition-colors hover:bg-ai-700"
+            >
+              Ambil foto
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="rounded-xl px-5 py-3.5 text-base font-bold text-ai-900 shadow-[inset_0_0_0_2px_var(--color-ai-900)] transition-colors hover:bg-ai-100"
+            >
+              Pilih dari galeri
+            </button>
+          </div>
+          <p className="mt-3 text-sm text-ai-500">
+            Atau seret foto ke sini. JPG, PNG, atau WebP, maksimal 10 MB.
+          </p>
+          {error && <ErrorNote message={error} />}
         </div>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) {
-              void handleFile(file);
-            }
-          }}
-        />
-        <input
-          ref={cameraInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) {
-              void handleFile(file);
-            }
-          }}
-        />
+        <ul className="grid gap-3" aria-label="Arti warna status">
+          {LEGEND.map(({ status, examples }) => (
+            <li key={status} className="flex items-start gap-4 rounded-2xl bg-kami p-4">
+              <span
+                aria-hidden="true"
+                className={`mt-0.5 h-10 w-2 shrink-0 rounded-full ${STATUS_META[status].panel}`}
+              />
+              <div>
+                <p className="font-bold">{STATUS_META[status].short}</p>
+                <p className="text-sm text-ai-700">Contoh: {examples}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {pickers}
+      </section>
+    );
+  }
+
+  // ---------------------------------------------------------------- ada foto
+  const meta = result ? STATUS_META[result.worst_status] : null;
+  const noDish = result && result.dishes.length === 0;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[auto_1fr] lg:items-start">
+      {/* Keputusan lebih dulu: di HP tampil di atas foto, di desktop di kolom kanan. */}
+      <div aria-live="polite" className="lg:col-start-2 lg:row-start-1">
+        {loading && (
+          <div className="rounded-2xl bg-kami-raised p-6">
+            <p className="text-lg font-bold">Mengenali hidangan…</p>
+            <p className="mt-1 text-sm text-ai-700">Biasanya kurang dari dua detik.</p>
+          </div>
+        )}
+        {error && <ErrorNote message={error} />}
+        {result && meta && (
+          <section
+            className={`rounded-2xl p-5 sm:p-6 ${noDish ? "bg-ai-900 text-white" : meta.panel}`}
+          >
+            <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl">
+              {noDish ? "Belum ada hidangan yang dikenali." : meta.verdict}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed opacity-90 sm:text-base">
+              {noDish
+                ? "Hidangannya mungkin di luar 24 jenis yang dikenali, atau fotonya kurang jelas. Coba foto lebih dekat dengan cahaya yang cukup."
+                : meta.advice}
+            </p>
+          </section>
+        )}
       </div>
 
-      {loading && (
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 text-sm text-zinc-700">
-          Sedang menganalisis hidangan dengan model YOLOv11 ONNX...
-        </div>
-      )}
-
-      {error && (
-        <div className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">
-          {error}
-        </div>
-      )}
-
-      {result && previewUrl && (
-        <div className="space-y-4">
-          <div
-            className={`rounded-xl border p-4 ${BANNER_STYLES[result.worst_status]}`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold">
-                {BANNER_TEXT[result.worst_status]}
-              </p>
-              <span className="text-xs opacity-80">
-                {result.model_version} · {result.latency_ms} ms
-              </span>
-            </div>
-            <p className="mt-1.5 text-xs opacity-90">
-              Catatan: Hasil ini adalah perkiraan berbasis tampilan visual, bukan
-              sertifikasi halal resmi. Selalu konfirmasi bahan ke pelayan jika
-              ragu.
-            </p>
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            <ImageCanvas
-              imageUrl={previewUrl}
-              width={result.image.width}
-              height={result.image.height}
-              dishes={result.dishes}
+      <div className="lg:sticky lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        {result ? (
+          <ImageCanvas
+            imageUrl={previewUrl}
+            width={result.image.width}
+            height={result.image.height}
+            dishes={dishes}
+            activeIndex={activeIndex}
+            onSelect={selectFromImage}
+          />
+        ) : (
+          <figure className="relative overflow-hidden rounded-2xl bg-ai-950">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewUrl}
+              alt="Foto yang sedang dianalisis"
+              className={`block h-auto w-full ${loading ? "opacity-60" : ""}`}
             />
+            {loading && (
+              <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                <div className="scan-line h-full w-full border-b-4 border-kami/80 bg-gradient-to-b from-transparent to-kami/20" />
+              </div>
+            )}
+          </figure>
+        )}
+        <button
+          type="button"
+          onClick={reset}
+          className="mt-3 rounded-lg px-3 py-2 text-sm font-semibold text-ai-700 hover:bg-ai-100"
+        >
+          Ganti foto
+        </button>
+      </div>
 
-            <div className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-                Hidangan Terdeteksi ({result.dishes.length})
+      {result && (
+        <div className="lg:col-start-2 lg:row-start-2">
+          {!noDish && (
+            <>
+              <h2 className="mb-3 text-sm font-bold text-ai-700">
+                {dishes.length} hidangan di foto ini
               </h2>
-              {result.dishes.length === 0 ? (
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
-                  Tidak ada hidangan dari 24 kelas yang terdeteksi di atas
-                  ambang kepercayaan. Coba ambil foto lebih dekat dan terang.
-                </div>
-              ) : (
-                result.dishes.map((dish, idx) => (
-                  <DishCard key={`${dish.class_key}-${idx}`} dish={dish} />
-                ))
-              )}
-            </div>
-          </div>
+              <ol className="grid gap-3">
+                {dishes.map((dish, idx) => (
+                  <DishCard
+                    key={`${dish.class_key}-${idx}`}
+                    dish={dish}
+                    index={idx}
+                    active={activeIndex === idx}
+                    onActivate={setActiveIndex}
+                    onAskStaff={setAskDish}
+                  />
+                ))}
+              </ol>
+            </>
+          )}
+          <p className="mt-5 text-xs leading-relaxed text-ai-500">
+            {DISCLAIMER} Model {result.model_version}, {result.latency_ms} ms.
+          </p>
         </div>
       )}
+
+      {pickers}
+      <AskStaffSheet dish={askDish} onClose={() => setAskDish(null)} />
     </div>
+  );
+}
+
+function ErrorNote({ message }: { message: string }) {
+  return (
+    <p role="alert" className="mt-4 rounded-xl bg-merah-soft p-4 text-sm font-medium text-merah-ink">
+      {message}
+    </p>
   );
 }

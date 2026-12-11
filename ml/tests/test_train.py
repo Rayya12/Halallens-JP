@@ -118,3 +118,18 @@ def test_validasi_map50_gagal_jika_di_bawah_batas() -> None:
 
 def test_validasi_map50_lolos_jika_memenuhi_batas() -> None:
     train.check_map50(0.25, 0.01)  # tidak raise
+
+
+def test_argumen_opsional_kosong_tidak_diteruskan() -> None:
+    args = train.parse_args([])
+    assert train.extra_train_kwargs(args) == {}
+
+
+def test_argumen_opsional_yang_diisi_diteruskan() -> None:
+    args = train.parse_args(["--hsv-s", "0.8", "--scale", "0.7", "--mixup", "0.1", "--cls", "1.0"])
+    assert train.extra_train_kwargs(args) == {
+        "hsv_s": 0.8,
+        "scale": 0.7,
+        "mixup": 0.1,
+        "cls": 1.0,
+    }
