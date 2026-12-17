@@ -157,7 +157,7 @@ export function DetectWorkbench() {
             Foto makananmu, lalu lihat mana yang perlu dihindari.
           </h1>
           <p className="mt-4 max-w-lg text-base leading-relaxed text-ai-700 sm:text-lg">
-            HalalLens mengenali 24 hidangan Jepang di foto, lalu menandai tiap hidangan
+            HalalLens mengenali 36 hidangan Jepang di foto, lalu menandai tiap hidangan
             dengan status dan kalimat Jepang untuk bertanya ke pelayan.
           </p>
 
@@ -226,7 +226,7 @@ export function DetectWorkbench() {
             </h2>
             <p className="mt-2 text-sm leading-relaxed opacity-90 sm:text-base">
               {noDish
-                ? "Hidangannya mungkin di luar 24 jenis yang dikenali, atau fotonya kurang jelas. Coba foto lebih dekat dengan cahaya yang cukup."
+                ? "Hidangannya mungkin di luar 36 jenis yang dikenali, atau fotonya kurang jelas. Coba foto lebih dekat dengan cahaya yang cukup."
                 : meta.advice}
             </p>
           </section>

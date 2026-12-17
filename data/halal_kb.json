@@ -142,5 +142,77 @@
     "reason": "Sayur segar, cek dressing-nya; termasuk Caesar salad.",
     "name_ja": "グリーンサラダ",
     "ask_staff": "ドレッシングに肉やアルコールは入っていますか？"
+  },
+  "sushi": {
+    "status": "KUNING",
+    "reason": "Cuka nasi atau kecap asin bisa mengandung mirin/alkohol; cek topping.",
+    "name_ja": "寿司",
+    "ask_staff": "酢飯やしょうゆにみりん・アルコールは入っていますか？"
+  },
+  "beef_curry": {
+    "status": "KUNING",
+    "reason": "Roux kari Jepang sering mengandung lemak/ekstrak babi; daging sapi belum tentu halal.",
+    "name_ja": "ビーフカレー",
+    "ask_staff": "ルウに豚由来成分は入っていますか？牛肉はハラールですか？"
+  },
+  "unadon": {
+    "status": "KUNING",
+    "reason": "Saus kabayaki umumnya memakai mirin dan sake.",
+    "name_ja": "うな丼",
+    "ask_staff": "たれにみりんや酒は入っていますか？"
+  },
+  "soba": {
+    "status": "KUNING",
+    "reason": "Kuah tsuyu umumnya memakai mirin dan sake.",
+    "name_ja": "そば",
+    "ask_staff": "つゆにみりんや酒は入っていますか？"
+  },
+  "tempura": {
+    "status": "KUNING",
+    "reason": "Minyak goreng bisa dipakai bersama bahan non-halal; saus tentsuyu bermirin.",
+    "name_ja": "天ぷら",
+    "ask_staff": "揚げ油は共用ですか？天つゆにみりんは入っていますか？"
+  },
+  "okonomiyaki": {
+    "status": "MERAH",
+    "reason": "Umumnya memakai irisan daging babi serta saus/kaldu yang berisiko mengandung babi atau alkohol.",
+    "name_ja": "お好み焼き",
+    "ask_staff": "豚肉や豚由来のだし・ソースを使っていますか？"
+  },
+  "takoyaki": {
+    "status": "KUNING",
+    "reason": "Adonan, dashi, dan saus berpotensi mengandung mirin/alkohol atau ekstrak daging.",
+    "name_ja": "たこ焼き",
+    "ask_staff": "生地やソースに肉由来成分やみりん・アルコールは入っていますか？"
+  },
+  "oden": {
+    "status": "KUNING",
+    "reason": "Kuah dashi sering memakai mirin/sake; isian olahan ikan/daging perlu dicek.",
+    "name_ja": "おでん",
+    "ask_staff": "だしにみりんや酒は入っていますか？お肉は入っていますか？"
+  },
+  "sukiyaki": {
+    "status": "KUNING",
+    "reason": "Daging sapi belum tentu halal; kuah warishita memakai mirin dan sake.",
+    "name_ja": "すき焼き",
+    "ask_staff": "牛肉はハラールですか？割り下にみりんや酒は入っていますか？"
+  },
+  "omurice": {
+    "status": "KUNING",
+    "reason": "Nasi goreng atau saus bisa memakai daging/kaldu non-halal atau alkohol.",
+    "name_ja": "オムライス",
+    "ask_staff": "中身のお肉やソースに豚肉・アルコールは入っていますか？"
+  },
+  "onigiri": {
+    "status": "KUNING",
+    "reason": "Isian beragam (daging, tuna mayo, atau bumbu bermirin/alkohol).",
+    "name_ja": "おにぎり",
+    "ask_staff": "具材に肉やみりん・アルコールは使われていますか？"
+  },
+  "natto": {
+    "status": "HIJAU",
+    "reason": "Kedelai fermentasi; cukup periksa paket saus tare bawaan jika ada.",
+    "name_ja": "納豆",
+    "ask_staff": "付属のたれにみりんやアルコールは入っていますか？"
   }
 }

@@ -45,7 +45,7 @@ def test_load_split_gt_dan_coco_results(tmp_path: Path) -> None:
 
 def test_postprocess_onnx_output_letterbox_dan_nms() -> None:
     # Gambar asli 640x320 -> scale=1.0, pad_x=0, pad_y=160 pada 640x640
-    tensor = np.zeros((1, 28, 3), dtype=np.float32)
+    tensor = np.zeros((1, 40, 3), dtype=np.float32)
 
     # Kandidat 0: kotak di tengah (cx=320, cy=320, w=100, h=100), kelas 18 (rice) conf=0.9, katsudon=0.25
     tensor[0, 0:4, 0] = [320.0, 320.0, 100.0, 100.0]
@@ -66,5 +66,5 @@ def test_postprocess_onnx_output_letterbox_dan_nms() -> None:
     assert dets[0]["confidence"] == pytest.approx(0.90, abs=1e-5)
     # y1 = (320 - 50) - 160 = 110, y2 = (320 + 50) - 160 = 210
     assert dets[0]["box"] == pytest.approx([270.0, 110.0, 370.0, 210.0], abs=1e-3)
-    assert len(dets[0]["scores"]) == 24
+    assert len(dets[0]["scores"]) == 36
     assert dets[0]["scores"][0] == pytest.approx(0.25, abs=1e-5)

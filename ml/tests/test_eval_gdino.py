@@ -25,12 +25,12 @@ def test_build_prompt_uec_dan_descriptive() -> None:
     assert "pork cutlet on rice" in uec_map
     assert uec_map["pork cutlet on rice"] == 0
     assert uec_map["pork cutlet"] == 1
-    assert len(set(uec_map.values())) == 24
+    assert len(set(uec_map.values())) == 36
 
     desc_prompt, desc_map = build_prompt_and_mapping(classes, "descriptive")
     assert desc_prompt.endswith(".")
-    assert len(desc_map) == 24
-    assert len(set(desc_map.values())) == 24
+    assert len(desc_map) == 36
+    assert len(set(desc_map.values())) == 36
 
 
 def test_map_label_to_class_id_prioritaskan_frasa_spesifik() -> None:

@@ -50,7 +50,7 @@ def postprocess_onnx_output(
     orig_height: int,
     *,
     imgsz: int = 640,
-    num_classes: int = 24,
+    num_classes: int = 36,
     conf_threshold: float = 0.25,
     iou_threshold: float = 0.45,
 ) -> list[dict[str, Any]]:

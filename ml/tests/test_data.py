@@ -11,8 +11,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = REPO_ROOT / "data"
 
 STATUS_VALID = {"MERAH", "KUNING", "HIJAU"}
-STATUS_COUNTS = {"MERAH": 10, "KUNING": 8, "HIJAU": 6}
-EXPECTED_CLASS_COUNT = 24
+STATUS_COUNTS = {"MERAH": 11, "KUNING": 18, "HIJAU": 7}
+EXPECTED_CLASS_COUNT = 36
 
 
 def _read_json(name: str) -> Any:

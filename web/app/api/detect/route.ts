@@ -64,9 +64,15 @@ export async function POST(request: Request): Promise<Response> {
   const thresholds = loadThresholds();
 
   const rawOutput = await runInference(preprocessed.tensor, MODEL_IMGSZ);
+  // Gunakan jumlah kelas sesuai dimensi output model ONNX aktif agar tetap kompatibel
+  // selama best.onnx 36 kelas belum selesai dilatih dan diekspor ulang.
+  const modelClasses = Math.min(
+    classes.length,
+    Math.max(0, Math.floor(rawOutput.length / NUM_BOXES) - 4),
+  );
   const rawDetections = postprocess(
     rawOutput,
-    classes.length,
+    modelClasses,
     NUM_BOXES,
     preprocessed.letterbox,
     thresholds.conf_threshold,

@@ -25,7 +25,7 @@ def metadata() -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[st
 
 
 def _scores(class_id: int, conf: float, extra: dict[int, float] | None = None) -> list[float]:
-    vec = [0.01] * 24
+    vec = [0.01] * 36
     vec[class_id] = conf
     if extra:
         for cid, val in extra.items():

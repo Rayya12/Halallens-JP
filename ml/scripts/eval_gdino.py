@@ -56,6 +56,18 @@ DESCRIPTIVE_PROMPTS: dict[str, str] = {
     "grilled_sanma": "grilled pacific saury fish",
     "hiyayakko": "hiyayakko, cold tofu",
     "green_salad": "green vegetable salad",
+    "sushi": "sushi, nigiri and sushi rice",
+    "beef_curry": "japanese beef curry rice",
+    "unadon": "unadon, grilled eel rice bowl",
+    "soba": "soba, japanese buckwheat noodle",
+    "tempura": "tempura, battered deep fried seafood and vegetables",
+    "okonomiyaki": "okonomiyaki, japanese savory pancake",
+    "takoyaki": "takoyaki, octopus balls",
+    "oden": "oden, japanese simmered fishcake and radish hotpot",
+    "sukiyaki": "sukiyaki, japanese beef hotpot",
+    "omurice": "omurice, omelet over fried rice",
+    "onigiri": "onigiri, japanese rice ball",
+    "natto": "natto, fermented soybeans",
 }
 
 

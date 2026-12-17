@@ -51,7 +51,7 @@ def build_fixture(root: Path, omit_uec_ids: set[int] | None = None) -> None:
     catalog = uec_catalog()
     omit = omit_uec_ids or set()
     used = [uec_id for entry in load_classes() for uec_id in entry["uec_ids"] if uec_id not in omit]
-    categories = [{"id": uec_id, "name": catalog[uec_id]} for uec_id in sorted(set(used) | {7, 169})]
+    categories = [{"id": uec_id, "name": catalog[uec_id]} for uec_id in sorted(set(used) | {17, 169})]
 
     train_images = [
         image_entry(1, "a.jpg"),
@@ -65,7 +65,7 @@ def build_fixture(root: Path, omit_uec_ids: set[int] | None = None) -> None:
     train_annotations = [
         annotation(1, 1, 5, [10, 10, 50, 50]),  # katsudon
         annotation(2, 2, 63, [20, 20, 20, 20]),  # shogayaki, duplikat foto
-        annotation(3, 3, 7, [0, 0, 10, 10]),  # sushi: di luar 24 kelas
+        annotation(3, 3, 17, [0, 0, 10, 10]),  # hamburger: di luar 36 kelas
         annotation(4, 4, 174, [10, 10, 50, 50]),  # pork cutlet -> tonkatsu
         annotation(5, 5, 169, [0, 0, 10, 10]),  # pork belly: di luar kelas + pantau babi
         annotation(6, 6, 5, [10, 10, 50, 50]),

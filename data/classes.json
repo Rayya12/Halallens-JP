@@ -37,5 +37,17 @@
   },
   { "id": 21, "key": "grilled_sanma", "display_name": "Sanma panggang", "uec_ids": [49] },
   { "id": 22, "key": "hiyayakko", "display_name": "Hiyayakko", "uec_ids": [70, 136] },
-  { "id": 23, "key": "green_salad", "display_name": "Salad sayur", "uec_ids": [87, 154] }
+  { "id": 23, "key": "green_salad", "display_name": "Salad sayur", "uec_ids": [87, 154] },
+  { "id": 24, "key": "sushi", "display_name": "Sushi", "uec_ids": [7, 77, 138] },
+  { "id": 25, "key": "beef_curry", "display_name": "Kari Jepang", "uec_ids": [6] },
+  { "id": 26, "key": "unadon", "display_name": "Unadon", "uec_ids": [2, 134] },
+  { "id": 27, "key": "soba", "display_name": "Soba", "uec_ids": [22] },
+  { "id": 28, "key": "tempura", "display_name": "Tempura", "uec_ids": [54, 35] },
+  { "id": 29, "key": "okonomiyaki", "display_name": "Okonomiyaki", "uec_ids": [28] },
+  { "id": 30, "key": "takoyaki", "display_name": "Takoyaki", "uec_ids": [29] },
+  { "id": 31, "key": "oden", "display_name": "Oden", "uec_ids": [39] },
+  { "id": 32, "key": "sukiyaki", "display_name": "Sukiyaki", "uec_ids": [50] },
+  { "id": 33, "key": "omurice", "display_name": "Omurice", "uec_ids": [82] },
+  { "id": 34, "key": "onigiri", "display_name": "Onigiri", "uec_ids": [94] },
+  { "id": 35, "key": "natto", "display_name": "Natto", "uec_ids": [69] }
 ]

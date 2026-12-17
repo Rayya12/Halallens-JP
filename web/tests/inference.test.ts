@@ -53,7 +53,7 @@ describe("computeLetterbox", () => {
 
 describe("postprocess", () => {
   it("applies confidence filter, class-agnostic NMS, and un-letterboxing", () => {
-    const numClasses = 24;
+    const numClasses = 36;
     const numBoxes = 8400;
     const data = new Float32Array((4 + numClasses) * numBoxes);
 
