@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { loadClasses, loadHalalKb, loadThresholds } from "@/lib/halal/data";
 import { computeWorstStatus, evaluateDishStatus } from "@/lib/halal/status";
-import type { DetectResponse } from "@/lib/halal/types";
+import type { DetectResponse, PreprocessMode } from "@/lib/halal/types";
 import { postprocess } from "@/lib/inference/postprocess";
 import { preprocessImage } from "@/lib/inference/preprocess";
 import { runInference } from "@/lib/inference/session";
@@ -49,9 +49,21 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  const rawMode = formData.get("mode");
+  let preprocessMode: PreprocessMode = "standard";
+  if (rawMode !== null) {
+    if (rawMode !== "standard" && rawMode !== "low_quality") {
+      return NextResponse.json(
+        { error: "Mode pra-pemrosesan tidak valid." },
+        { status: 400 },
+      );
+    }
+    preprocessMode = rawMode;
+  }
+
   let preprocessed: Awaited<ReturnType<typeof preprocessImage>>;
   try {
-    preprocessed = await preprocessImage(buffer, MODEL_IMGSZ);
+    preprocessed = await preprocessImage(buffer, MODEL_IMGSZ, preprocessMode);
   } catch {
     return NextResponse.json(
       { error: "File bukan gambar yang valid atau tidak dapat dibaca." },
@@ -94,6 +106,8 @@ export async function POST(request: Request): Promise<Response> {
     worst_status,
     model_version: MODEL_VERSION,
     latency_ms,
+    preprocess_mode: preprocessMode,
+    is_blurry: preprocessed.isBlurry,
   };
 
   return NextResponse.json(payload, { status: 200 });

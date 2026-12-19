@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { computeLetterbox, preprocessImage } from "@/lib/inference/preprocess";
+import sharp from "sharp";
+import {
+  BLUR_LAPLACIAN_THRESHOLD,
+  computeLetterbox,
+  preprocessImage,
+} from "@/lib/inference/preprocess";
 import { postprocess } from "@/lib/inference/postprocess";
 import { runInference } from "@/lib/inference/session";
 
@@ -110,9 +115,10 @@ describe("golden test against best.onnx", () => {
       expect(letterbox.origHeight).toBe(item.height);
 
       const output = await runInference(tensor, golden.imgsz);
+      const modelClasses = Math.max(0, Math.floor(output.length / 8400) - 4);
       const detections = postprocess(
         output,
-        24,
+        modelClasses,
         8400,
         letterbox,
         golden.conf,
@@ -132,4 +138,86 @@ describe("golden test against best.onnx", () => {
       }
     }
   }, 30000);
+});
+
+describe("preprocessImage low_quality mode & blur detection", () => {
+  it("flags blurred images while keeping sharp images non-blurry", async () => {
+    const samplePath = path.resolve(
+      process.cwd(),
+      "tests",
+      "golden",
+      "images",
+      "00485a1e4b3c.jpg",
+    );
+    const crispBuffer = fs.readFileSync(samplePath);
+    const blurredBuffer = await sharp(crispBuffer).blur(1.8).jpeg({ quality: 85 }).toBuffer();
+
+    const crisp = await preprocessImage(crispBuffer, 640, "standard");
+    const blurred = await preprocessImage(blurredBuffer, 640, "standard");
+
+    expect(crisp.isBlurry).toBe(false);
+    expect(crisp.blurScore).toBeGreaterThanOrEqual(BLUR_LAPLACIAN_THRESHOLD);
+    expect(blurred.isBlurry).toBe(true);
+    expect(blurred.blurScore).toBeLessThan(BLUR_LAPLACIAN_THRESHOLD);
+  });
+
+  it("applies contrast enhancement in low_quality mode and preserves pre-enhancement blur status", async () => {
+    const samplePath = path.resolve(
+      process.cwd(),
+      "tests",
+      "golden",
+      "images",
+      "00485a1e4b3c.jpg",
+    );
+    const dimBlurredBuffer = await sharp(fs.readFileSync(samplePath))
+      .modulate({ brightness: 0.72 })
+      .linear(0.75, 18)
+      .blur(1.6)
+      .jpeg({ quality: 45 })
+      .toBuffer();
+
+    const standard = await preprocessImage(dimBlurredBuffer, 640, "standard");
+    const enhanced = await preprocessImage(dimBlurredBuffer, 640, "low_quality");
+
+    expect(enhanced.tensor).toHaveLength(3 * 640 * 640);
+    expect(enhanced.isBlurry).toBe(true);
+    expect(enhanced.blurScore).toBeLessThan(BLUR_LAPLACIAN_THRESHOLD);
+
+    // Pastikan rentang nilai kanal di area gambar meluas setelah normalize + CLAHE.
+    const sampleSpan = (tensor: Float32Array): number => {
+      let min = 1;
+      let max = 0;
+      for (let y = 0; y < 640; y += 8) {
+        for (let x = 0; x < 640; x += 8) {
+          const v = tensor[y * 640 + x];
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+      }
+      return max - min;
+    };
+
+    expect(sampleSpan(enhanced.tensor)).toBeGreaterThan(sampleSpan(standard.tensor));
+  });
+
+  it("handles very small images safely in low_quality mode without CLAHE window errors", async () => {
+    for (const size of [4, 16]) {
+      const tiny = await sharp({
+        create: {
+          width: size,
+          height: size,
+          channels: 3,
+          background: { r: 90, g: 110, b: 130 },
+        },
+      })
+        .png()
+        .toBuffer();
+
+      const result = await preprocessImage(tiny, 640, "low_quality");
+      expect(result.letterbox.origWidth).toBe(size);
+      expect(result.letterbox.origHeight).toBe(size);
+      expect(result.tensor).toHaveLength(3 * 640 * 640);
+      expect(Number.isFinite(result.blurScore)).toBe(true);
+    }
+  });
 });
