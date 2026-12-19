@@ -16,20 +16,24 @@ Contoh di Colab:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import inspect
 import json
 import re
 import sys
 import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 from eval_coco import compute_coco_metrics, load_split_gt, preds_to_coco_results
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = REPO_ROOT / "data"
 DEFAULT_MODEL_ID = "IDEA-Research/grounding-dino-tiny"
+DEFAULT_MAX_TEXT_TOKENS = 256
+PROMPT_TOKEN_MARGIN = 4
 
 DESCRIPTIVE_PROMPTS: dict[str, str] = {
     "katsudon": "katsudon, pork cutlet rice bowl",
@@ -142,6 +146,74 @@ def map_label_to_class_id(label: str, phrase_to_class: dict[str, int]) -> int | 
     return best_cid if best_overlap > 0 else None
 
 
+def _extract_prompt_phrases(prompt: str) -> list[str]:
+    """Memecah string prompt bertanda titik menjadi daftar frasa bersih."""
+    return [part.strip() for part in prompt.split(".") if part.strip()]
+
+
+def _estimate_tokens(text: str) -> int:
+    """Perkiraan konservatif jumlah token WordPiece saat tokenizer tidak tersedia."""
+    return sum(max(1, (len(tok) + 3) // 4) for tok in text.split()) + 2
+
+
+def _build_token_counter(processor: Any) -> Callable[[str], int]:
+    """Membangun penghitung token dari tokenizer processor jika tersedia."""
+    tokenizer = getattr(processor, "tokenizer", None)
+    if tokenizer is None:
+        return _estimate_tokens
+
+    def _count(text: str) -> int:
+        if hasattr(tokenizer, "encode"):
+            return len(tokenizer.encode(text, add_special_tokens=True))
+        encoded = tokenizer(text, add_special_tokens=True)
+        input_ids = encoded["input_ids"]
+        if input_ids and isinstance(input_ids[0], list):
+            return len(input_ids[0])
+        return len(input_ids)
+
+    return _count
+
+
+def split_prompt_chunks(
+    prompt: str,
+    phrase_to_class: dict[str, int],
+    *,
+    max_tokens: int = DEFAULT_MAX_TEXT_TOKENS,
+    token_counter: Callable[[str], int] | None = None,
+) -> list[tuple[str, dict[str, int]]]:
+    """Memecah prompt multi-frasa menjadi beberapa bagian agar muat di batas token model."""
+    phrases = _extract_prompt_phrases(prompt)
+    if not phrases:
+        return []
+
+    count_fn = token_counter or _estimate_tokens
+    chunks: list[tuple[str, dict[str, int]]] = []
+    current_phrases: list[str] = []
+
+    def _flush(group: Sequence[str]) -> tuple[str, dict[str, int]]:
+        chunk_prompt = " . ".join(group) + " ."
+        chunk_map = {
+            phrase: phrase_to_class[phrase]
+            for phrase in group
+            if phrase in phrase_to_class
+        }
+        return chunk_prompt, (chunk_map or dict(phrase_to_class))
+
+    for phrase in phrases:
+        candidate_phrases = [*current_phrases, phrase]
+        candidate_prompt = " . ".join(candidate_phrases) + " ."
+        if current_phrases and count_fn(candidate_prompt) > max_tokens:
+            chunks.append(_flush(current_phrases))
+            current_phrases = [phrase]
+        else:
+            current_phrases = candidate_phrases
+
+    if current_phrases:
+        chunks.append(_flush(current_phrases))
+
+    return chunks
+
+
 def _post_process_gdino(
     processor: Any,
     outputs: Any,
@@ -162,6 +234,96 @@ def _post_process_gdino(
     return processor.post_process_grounded_object_detection(outputs, input_ids, **kwargs)[0]
 
 
+def _predict_with_loaded_model(
+    model: Any,
+    processor: Any,
+    prompt: str,
+    phrase_to_class: dict[str, int],
+    images_dir: Path,
+    image_names: Sequence[str],
+    *,
+    box_threshold: float,
+    text_threshold: float,
+    target_device: str = "cpu",
+    torch_module: Any | None = None,
+) -> tuple[dict[str, list[dict[str, Any]]], float]:
+    """Menjalankan inferensi Grounding DINO per gambar dengan pemecahan chunk prompt."""
+    from PIL import Image, ImageOps
+
+    config = getattr(model, "config", None)
+    raw_max_len = getattr(config, "max_text_len", None)
+    max_text_len = (
+        int(raw_max_len)
+        if isinstance(raw_max_len, int) and raw_max_len > 0
+        else DEFAULT_MAX_TEXT_TOKENS
+    )
+    token_budget = max(16, max_text_len - PROMPT_TOKEN_MARGIN)
+    prompt_chunks = split_prompt_chunks(
+        prompt,
+        phrase_to_class,
+        max_tokens=token_budget,
+        token_counter=_build_token_counter(processor),
+    )
+
+    preds_by_image: dict[str, list[dict[str, Any]]] = {}
+    total_ms = 0.0
+
+    for name in image_names:
+        img_path = images_dir / name
+        with Image.open(img_path) as raw_img:
+            img = ImageOps.exif_transpose(raw_img).convert("RGB")
+            orig_w, orig_h = img.size
+
+        items: list[dict[str, Any]] = []
+        for chunk_prompt, chunk_map in prompt_chunks:
+            inputs = processor(images=img, text=chunk_prompt, return_tensors="pt").to(target_device)
+            no_grad_ctx = torch_module.no_grad() if torch_module is not None else contextlib.nullcontext()
+            t0 = time.perf_counter()
+            with no_grad_ctx:
+                outputs = model(**inputs)
+            if torch_module is not None and target_device.startswith("cuda"):
+                torch_module.cuda.synchronize()
+            total_ms += (time.perf_counter() - t0) * 1000.0
+
+            processed = _post_process_gdino(
+                processor,
+                outputs,
+                inputs.input_ids,
+                box_threshold=box_threshold,
+                text_threshold=text_threshold,
+                target_sizes=[(orig_h, orig_w)],
+            )
+
+            raw_labels = processed.get("text_labels")
+            labels = raw_labels if raw_labels is not None else processed.get("labels", [])
+            boxes = processed["boxes"].tolist()
+            scores = processed["scores"].tolist()
+
+            for box, score, label in zip(boxes, scores, labels, strict=True):
+                cid = map_label_to_class_id(str(label), chunk_map)
+                if cid is None:
+                    continue
+                x1 = max(0.0, min(float(orig_w), float(box[0])))
+                y1 = max(0.0, min(float(orig_h), float(box[1])))
+                x2 = max(0.0, min(float(orig_w), float(box[2])))
+                y2 = max(0.0, min(float(orig_h), float(box[3])))
+                if x2 <= x1 or y2 <= y1:
+                    continue
+                items.append(
+                    {
+                        "box": [round(x1, 3), round(y1, 3), round(x2, 3), round(y2, 3)],
+                        "class_id": cid,
+                        "confidence": round(float(score), 6),
+                    }
+                )
+
+        items.sort(key=lambda item: item["confidence"], reverse=True)
+        preds_by_image[name] = items
+
+    ms_per_image = total_ms / len(image_names) if image_names else 0.0
+    return preds_by_image, round(ms_per_image, 3)
+
+
 def _run_gdino_predictions(
     model_id: str,
     prompt: str,
@@ -174,7 +336,6 @@ def _run_gdino_predictions(
     device: str | None,
 ) -> tuple[dict[str, list[dict[str, Any]]], float]:
     import torch
-    from PIL import Image, ImageOps
     from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
     target_device = device or ("cuda" if torch.cuda.is_available() else "cpu")
@@ -182,58 +343,18 @@ def _run_gdino_predictions(
     model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id).to(target_device)
     model.eval()
 
-    preds_by_image: dict[str, list[dict[str, Any]]] = {}
-    total_ms = 0.0
-
-    for name in image_names:
-        img_path = images_dir / name
-        with Image.open(img_path) as raw_img:
-            img = ImageOps.exif_transpose(raw_img).convert("RGB")
-            orig_w, orig_h = img.size
-
-        inputs = processor(images=img, text=prompt, return_tensors="pt").to(target_device)
-        t0 = time.perf_counter()
-        with torch.no_grad():
-            outputs = model(**inputs)
-        if target_device.startswith("cuda"):
-            torch.cuda.synchronize()
-        total_ms += (time.perf_counter() - t0) * 1000.0
-
-        processed = _post_process_gdino(
-            processor,
-            outputs,
-            inputs.input_ids,
-            box_threshold=box_threshold,
-            text_threshold=text_threshold,
-            target_sizes=[(orig_h, orig_w)],
-        )
-
-        labels = processed.get("text_labels") or processed.get("labels", [])
-        boxes = processed["boxes"].tolist()
-        scores = processed["scores"].tolist()
-
-        items: list[dict[str, Any]] = []
-        for box, score, label in zip(boxes, scores, labels, strict=True):
-            cid = map_label_to_class_id(str(label), phrase_to_class)
-            if cid is None:
-                continue
-            x1 = max(0.0, min(float(orig_w), float(box[0])))
-            y1 = max(0.0, min(float(orig_h), float(box[1])))
-            x2 = max(0.0, min(float(orig_w), float(box[2])))
-            y2 = max(0.0, min(float(orig_h), float(box[3])))
-            if x2 <= x1 or y2 <= y1:
-                continue
-            items.append(
-                {
-                    "box": [round(x1, 3), round(y1, 3), round(x2, 3), round(y2, 3)],
-                    "class_id": cid,
-                    "confidence": round(float(score), 6),
-                }
-            )
-        preds_by_image[name] = items
-
-    ms_per_image = total_ms / len(image_names) if image_names else 0.0
-    return preds_by_image, round(ms_per_image, 3)
+    return _predict_with_loaded_model(
+        model,
+        processor,
+        prompt,
+        phrase_to_class,
+        images_dir,
+        image_names,
+        box_threshold=box_threshold,
+        text_threshold=text_threshold,
+        target_device=target_device,
+        torch_module=torch,
+    )
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
