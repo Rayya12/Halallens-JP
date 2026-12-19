@@ -19,12 +19,12 @@
         {
           "class_id": 21,
           "class_key": "grilled_sanma",
-          "confidence": 0.826259,
+          "confidence": 0.858298,
           "box": [
             0.0,
-            50.101,
-            382.487,
-            331.968
+            51.253,
+            384.0,
+            339.148
           ]
         }
       ]
@@ -37,12 +37,12 @@
         {
           "class_id": 8,
           "class_key": "mapo_tofu",
-          "confidence": 0.964063,
+          "confidence": 0.930823,
           "box": [
             0.0,
-            42.675,
-            384.0,
-            336.643
+            48.395,
+            383.966,
+            330.887
           ]
         }
       ]
@@ -51,13 +51,37 @@
       "file": "0052e36bae36.jpg",
       "width": 384,
       "height": 384,
-      "detections": []
+      "detections": [
+        {
+          "class_id": 23,
+          "class_key": "green_salad",
+          "confidence": 0.390567,
+          "box": [
+            23.005,
+            54.707,
+            384.0,
+            332.583
+          ]
+        }
+      ]
     },
     {
       "file": "007fb5d61830.jpg",
       "width": 384,
       "height": 384,
-      "detections": []
+      "detections": [
+        {
+          "class_id": 31,
+          "class_key": "oden",
+          "confidence": 0.854192,
+          "box": [
+            60.527,
+            130.549,
+            202.584,
+            260.695
+          ]
+        }
+      ]
     },
     {
       "file": "00aca0735e91.jpg",
@@ -69,7 +93,19 @@
       "file": "00bc8f052090.jpg",
       "width": 384,
       "height": 384,
-      "detections": []
+      "detections": [
+        {
+          "class_id": 26,
+          "class_key": "unadon",
+          "confidence": 0.944549,
+          "box": [
+            14.387,
+            56.214,
+            367.859,
+            334.242
+          ]
+        }
+      ]
     },
     {
       "file": "00cd48abf6b6.jpg",
