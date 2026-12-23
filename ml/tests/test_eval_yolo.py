@@ -12,8 +12,8 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from eval_coco import load_split_gt, preds_to_coco_results  # noqa: E402
-from eval_yolo import postprocess_onnx_output  # noqa: E402
+from eval_coco import compute_threshold_metrics, load_split_gt, preds_to_coco_results  # noqa: E402
+from eval_yolo import parse_args, postprocess_onnx_output  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -68,3 +68,43 @@ def test_postprocess_onnx_output_letterbox_dan_nms() -> None:
     assert dets[0]["box"] == pytest.approx([270.0, 110.0, 370.0, 210.0], abs=1e-3)
     assert len(dets[0]["scores"]) == 36
     assert dets[0]["scores"][0] == pytest.approx(0.25, abs=1e-5)
+
+
+def test_parse_args_mendukung_preprocess_mode_dan_custom_split() -> None:
+    args = parse_args(
+        [
+            "--model",
+            "dummy.onnx",
+            "--split",
+            "test_low_quality",
+            "--preprocess-mode",
+            "low_quality",
+            "--out-preds",
+            "out.json",
+        ]
+    )
+    assert args.split == "test_low_quality"
+    assert args.preprocess_mode == "low_quality"
+
+
+def test_compute_threshold_metrics_precision_recall_f1() -> None:
+    gt = {
+        "a.jpg": [
+            {"class_id": 0, "box": [0.0, 0.0, 100.0, 100.0]},
+            {"class_id": 18, "box": [120.0, 0.0, 220.0, 100.0]},
+        ]
+    }
+    preds = {
+        "a.jpg": [
+            {"class_id": 0, "confidence": 0.90, "box": [0.0, 0.0, 100.0, 100.0]},   # TP
+            {"class_id": 1, "confidence": 0.40, "box": [250.0, 0.0, 350.0, 100.0]}, # FP
+            {"class_id": 18, "confidence": 0.15, "box": [120.0, 0.0, 220.0, 100.0]},# di bawah conf_threshold -> FN
+        ]
+    }
+    res = compute_threshold_metrics(gt, preds, conf_threshold=0.25, iou_threshold=0.5)
+    assert res["tp"] == 1
+    assert res["fp"] == 1
+    assert res["fn"] == 1
+    assert res["precision"] == pytest.approx(0.5)
+    assert res["recall"] == pytest.approx(0.5)
+    assert res["f1"] == pytest.approx(0.5)

@@ -7,4 +7,7 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "."),
     },
   },
+  test: {
+    exclude: ["**/.next/**", "**/node_modules/**"],
+  },
 });

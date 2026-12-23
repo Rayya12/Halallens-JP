@@ -24,7 +24,12 @@ import time
 from pathlib import Path
 from typing import Any, Sequence
 
-from eval_coco import compute_coco_metrics, load_split_gt, preds_to_coco_results
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from eval_coco import compute_coco_metrics, compute_threshold_metrics, load_split_gt, preds_to_coco_results
+from preprocess_eval import preprocess_image_pil
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = REPO_ROOT / "data"
@@ -109,10 +114,10 @@ def _run_onnx_predictions(
     conf: float,
     iou: float,
     num_classes: int,
-) -> tuple[dict[str, list[dict[str, Any]]], float]:
-    import numpy as np
+    preprocess_mode: str = "standard",
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
     import onnxruntime as ort
-    from PIL import Image, ImageOps
+    from PIL import Image
 
     providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
     available = set(ort.get_available_providers())
@@ -121,26 +126,24 @@ def _run_onnx_predictions(
     input_name = session.get_inputs()[0].name
 
     preds_by_image: dict[str, list[dict[str, Any]]] = {}
-    total_ms = 0.0
+    preprocess_ms = 0.0
+    inference_ms = 0.0
+    blurry_count = 0
 
     for name in image_names:
         img_path = images_dir / name
         with Image.open(img_path) as raw_img:
-            img = ImageOps.exif_transpose(raw_img).convert("RGB")
-            orig_w, orig_h = img.size
-            scale = min(imgsz / orig_w, imgsz / orig_h)
-            new_w = round(orig_w * scale)
-            new_h = round(orig_h * scale)
-            resized = img.resize((new_w, new_h), Image.Resampling.BILINEAR)
-            canvas = Image.new("RGB", (imgsz, imgsz), (114, 114, 114))
-            pad_x = (imgsz - new_w) // 2
-            pad_y = (imgsz - new_h) // 2
-            canvas.paste(resized, (pad_x, pad_y))
-            tensor = np.asarray(canvas, dtype=np.float32).transpose(2, 0, 1)[None, ...] / 255.0
+            t_prep = time.perf_counter()
+            tensor, meta = preprocess_image_pil(raw_img, target_size=imgsz, mode=preprocess_mode)
+            preprocess_ms += (time.perf_counter() - t_prep) * 1000.0
+            if meta["is_blurry"]:
+                blurry_count += 1
+            orig_w = int(meta["orig_width"])
+            orig_h = int(meta["orig_height"])
 
         t0 = time.perf_counter()
         outputs = session.run(None, {input_name: tensor})
-        total_ms += (time.perf_counter() - t0) * 1000.0
+        inference_ms += (time.perf_counter() - t0) * 1000.0
 
         preds_by_image[name] = postprocess_onnx_output(
             outputs[0],
@@ -152,8 +155,16 @@ def _run_onnx_predictions(
             iou_threshold=iou,
         )
 
-    ms_per_image = total_ms / len(image_names) if image_names else 0.0
-    return preds_by_image, round(ms_per_image, 3)
+    n = len(image_names)
+    prep_avg = preprocess_ms / n if n else 0.0
+    inf_avg = inference_ms / n if n else 0.0
+    timing = {
+        "preprocess_ms_per_image": round(prep_avg, 3),
+        "inference_ms_per_image": round(inf_avg, 3),
+        "ms_per_image": round(prep_avg + inf_avg, 3),
+        "blurry_images": blurry_count,
+    }
+    return preds_by_image, timing
 
 
 def _run_pt_predictions(
@@ -165,18 +176,32 @@ def _run_pt_predictions(
     conf: float,
     iou: float,
     device: str | None,
-) -> tuple[dict[str, list[dict[str, Any]]], float]:
+    preprocess_mode: str = "standard",
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
+    from PIL import Image
     from ultralytics import YOLO
 
     model = YOLO(str(model_path), task="detect")
     preds_by_image: dict[str, list[dict[str, Any]]] = {}
-    total_ms = 0.0
+    preprocess_ms = 0.0
+    inference_ms = 0.0
+    blurry_count = 0
 
     for name in image_names:
         img_path = images_dir / name
+        source: Any = str(img_path)
+        if preprocess_mode == "low_quality":
+            with Image.open(img_path) as raw_img:
+                t_prep = time.perf_counter()
+                _, meta = preprocess_image_pil(raw_img, target_size=imgsz, mode="low_quality")
+                preprocess_ms += (time.perf_counter() - t_prep) * 1000.0
+                if meta["is_blurry"]:
+                    blurry_count += 1
+                source = Image.fromarray(meta["enhanced_rgb"])
+
         t0 = time.perf_counter()
         result = model.predict(
-            str(img_path),
+            source,
             imgsz=imgsz,
             conf=conf,
             iou=iou,
@@ -184,7 +209,7 @@ def _run_pt_predictions(
             device=device,
             verbose=False,
         )[0]
-        total_ms += (time.perf_counter() - t0) * 1000.0
+        inference_ms += (time.perf_counter() - t0) * 1000.0
 
         items: list[dict[str, Any]] = []
         boxes = result.boxes
@@ -201,19 +226,33 @@ def _run_pt_predictions(
                 )
         preds_by_image[name] = items
 
-    ms_per_image = total_ms / len(image_names) if image_names else 0.0
-    return preds_by_image, round(ms_per_image, 3)
+    n = len(image_names)
+    prep_avg = preprocess_ms / n if n else 0.0
+    inf_avg = inference_ms / n if n else 0.0
+    timing = {
+        "preprocess_ms_per_image": round(prep_avg, 3),
+        "inference_ms_per_image": round(inf_avg, 3),
+        "ms_per_image": round(prep_avg + inf_avg, 3),
+        "blurry_images": blurry_count,
+    }
+    return preds_by_image, timing
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Evaluasi deteksi YOLOv11 Lapis 1 via pycocotools.")
     parser.add_argument("--model", type=Path, required=True, help="Path model .onnx atau .pt.")
     parser.add_argument("--dataset-dir", type=Path, default=REPO_ROOT / "ml" / "datasets" / "yolo")
-    parser.add_argument("--split", default="test", choices=("train", "val", "test"))
+    parser.add_argument("--split", default="test", help="Nama split gambar/label (mis. test, val, test_low_quality, realworld).")
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--conf", type=float, default=0.001, help="Ambang confidence rendah untuk kurva mAP COCO.")
     parser.add_argument("--iou", type=float, default=0.45, help="Ambang IoU NMS.")
+    parser.add_argument(
+        "--preprocess-mode",
+        default="standard",
+        choices=("standard", "low_quality"),
+        help="Mode pra-pemrosesan input: standard (letterbox biasa) atau low_quality (normalize + CLAHE).",
+    )
     parser.add_argument("--device", default=None, help="Device untuk model .pt (mis. '0' atau 'cpu').")
     parser.add_argument("--out-preds", type=Path, required=True, help="Output JSON prediksi per gambar.")
     parser.add_argument("--out-metrics", type=Path, help="Output JSON metrik Lapis 1.")
@@ -226,12 +265,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         raise SystemExit(f"Model tidak ditemukan: {args.model}")
 
     classes = json.loads((args.data_dir / "classes.json").read_text(encoding="utf-8"))
+    thresholds_path = args.data_dir / "thresholds.json"
+    app_conf = 0.25
+    if thresholds_path.is_file():
+        app_conf = float(json.loads(thresholds_path.read_text(encoding="utf-8")).get("conf_threshold", 0.25))
+
     gt_by_image, _, coco_gt_dict = load_split_gt(args.dataset_dir, args.split, classes)
     images_dir = args.dataset_dir / "images" / args.split
     image_names = sorted(gt_by_image.keys())
 
     if args.model.suffix.lower() == ".onnx":
-        preds_by_image, ms_per_image = _run_onnx_predictions(
+        preds_by_image, timing = _run_onnx_predictions(
             args.model,
             images_dir,
             image_names,
@@ -239,9 +283,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             conf=args.conf,
             iou=args.iou,
             num_classes=len(classes),
+            preprocess_mode=args.preprocess_mode,
         )
     else:
-        preds_by_image, ms_per_image = _run_pt_predictions(
+        preds_by_image, timing = _run_pt_predictions(
             args.model,
             images_dir,
             image_names,
@@ -249,18 +294,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             conf=args.conf,
             iou=args.iou,
             device=args.device,
+            preprocess_mode=args.preprocess_mode,
         )
 
     coco_results = preds_to_coco_results(preds_by_image, coco_gt_dict)
     coco_metrics = compute_coco_metrics(coco_gt_dict, coco_results, classes)
+    thresh_metrics = compute_threshold_metrics(gt_by_image, preds_by_image, conf_threshold=app_conf, iou_threshold=0.50)
 
     preds_payload = {
         "model": args.model.as_posix(),
         "split": args.split,
+        "preprocess_mode": args.preprocess_mode,
         "imgsz": args.imgsz,
         "conf": args.conf,
         "iou": args.iou,
-        "ms_per_image": ms_per_image,
+        **timing,
         "predictions": preds_by_image,
     }
     args.out_preds.parent.mkdir(parents=True, exist_ok=True)
@@ -269,11 +317,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     metrics_payload = {
         "model": args.model.name,
         "split": args.split,
+        "preprocess_mode": args.preprocess_mode,
         "images": len(image_names),
-        "ms_per_image": ms_per_image,
+        **timing,
+        "precision": thresh_metrics["precision"],
+        "recall": thresh_metrics["recall"],
+        "f1": thresh_metrics["f1"],
+        "threshold_eval": thresh_metrics,
         **coco_metrics,
     }
-    print(json.dumps({"map50": metrics_payload["map50"], "map50_95": metrics_payload["map50_95"], "ms_per_image": ms_per_image}, indent=2))
+    print(
+        json.dumps(
+            {
+                "map50": metrics_payload["map50"],
+                "map50_95": metrics_payload["map50_95"],
+                "precision": metrics_payload["precision"],
+                "recall": metrics_payload["recall"],
+                "ms_per_image": metrics_payload["ms_per_image"],
+            },
+            indent=2,
+        )
+    )
 
     if args.out_metrics is not None:
         args.out_metrics.parent.mkdir(parents=True, exist_ok=True)

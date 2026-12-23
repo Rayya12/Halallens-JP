@@ -144,3 +144,16 @@ def test_evaluate_status_dataset_efek_eskalasi(
     assert with_esc["merah_lolos"] == pytest.approx(1 / 3, abs=1e-5)
     assert with_esc["escalated_count"] == 1
     assert with_esc["confusion_matrix"]["MERAH"]["KUNING"] == 1
+
+
+def test_evaluate_status_dataset_filter_min_conf(
+    metadata: tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, Any]],
+) -> None:
+    classes, kb, _ = metadata
+    thresholds = {"T_RED": 0.2, "T_UNSURE": 0.5}
+    gt = {"img.jpg": [{"class_id": 0, "box": [0, 0, 100, 100]}]}
+    preds = {"img.jpg": [{"class_id": 0, "confidence": 0.12, "box": [0, 0, 100, 100]}]}
+
+    filtered = evaluate_status_dataset(gt, preds, classes, kb, thresholds, min_conf=0.25)
+    assert filtered["confusion_matrix"]["MERAH"]["TIDAK_TERDETEKSI"] == 1
+    assert filtered["merah_lolos"] == 1.0

@@ -174,3 +174,69 @@ def compute_coco_metrics(
         "map50_95": round(map50_95, 6),
         "per_class": per_class,
     }
+
+
+def _box_iou(box_a: Sequence[float], box_b: Sequence[float]) -> float:
+    x1 = max(float(box_a[0]), float(box_b[0]))
+    y1 = max(float(box_a[1]), float(box_b[1]))
+    x2 = min(float(box_a[2]), float(box_b[2]))
+    y2 = min(float(box_a[3]), float(box_b[3]))
+    inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(0.0, float(box_a[2]) - float(box_a[0])) * max(0.0, float(box_a[3]) - float(box_a[1]))
+    area_b = max(0.0, float(box_b[2]) - float(box_b[0])) * max(0.0, float(box_b[3]) - float(box_b[1]))
+    union = area_a + area_b - inter
+    return inter / union if union > 0.0 else 0.0
+
+
+def compute_threshold_metrics(
+    gt_by_image: dict[str, list[dict[str, Any]]],
+    preds_by_image: dict[str, list[dict[str, Any]]],
+    *,
+    conf_threshold: float = 0.25,
+    iou_threshold: float = 0.50,
+) -> dict[str, Any]:
+    """Menghitung Precision, Recall, dan F1 deteksi kelas tepat pada ambang aplikasi."""
+    tp = 0
+    fp = 0
+    fn = 0
+
+    for image_name, gt_boxes in gt_by_image.items():
+        filtered = sorted(
+            [p for p in preds_by_image.get(image_name, []) if float(p["confidence"]) >= conf_threshold],
+            key=lambda p: float(p["confidence"]),
+            reverse=True,
+        )
+        matched_gt: set[int] = set()
+        for pred in filtered:
+            pred_cls = int(pred["class_id"])
+            best_idx: int | None = None
+            best_iou = iou_threshold
+            for gt_idx, gt in enumerate(gt_boxes):
+                if gt_idx in matched_gt or int(gt["class_id"]) != pred_cls:
+                    continue
+                iou = _box_iou(gt["box"], pred["box"])
+                if iou >= best_iou:
+                    best_iou = iou
+                    best_idx = gt_idx
+            if best_idx is not None:
+                matched_gt.add(best_idx)
+                tp += 1
+            else:
+                fp += 1
+        fn += len(gt_boxes) - len(matched_gt)
+
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
+
+    return {
+        "conf_threshold": conf_threshold,
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "precision": round(precision, 6),
+        "recall": round(recall, 6),
+        "f1": round(f1, 6),
+    }

@@ -154,6 +154,7 @@ def evaluate_status_dataset(
     thresholds: dict[str, Any],
     *,
     iou_threshold: float = 0.5,
+    min_conf: float = 0.0,
     apply_escalation: bool = True,
     apply_unsure: bool = True,
 ) -> dict[str, Any]:
@@ -165,7 +166,12 @@ def evaluate_status_dataset(
     uncertain_count = 0
 
     for image_id, gt_boxes in gt_by_image.items():
-        pred_boxes = preds_by_image.get(image_id, [])
+        raw_preds = preds_by_image.get(image_id, [])
+        pred_boxes = (
+            [p for p in raw_preds if float(p["confidence"]) >= min_conf]
+            if min_conf > 0.0
+            else raw_preds
+        )
         matches = match_predictions(gt_boxes, pred_boxes, iou_threshold=iou_threshold)
 
         for gt_idx, pred_idx in matches:
@@ -260,9 +266,15 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--preds-json", type=Path, required=True, help="File JSON prediksi dari eval_yolo/eval_gdino.")
     parser.add_argument("--gt-json", type=Path, help="File JSON GT per gambar (opsional, alternatif --dataset-dir).")
     parser.add_argument("--dataset-dir", type=Path, default=REPO_ROOT / "ml" / "datasets" / "yolo")
-    parser.add_argument("--split", default="test", choices=("train", "val", "test"))
+    parser.add_argument("--split", default="test", help="Nama split GT (mis. test, val, test_low_quality, realworld).")
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--iou", type=float, default=0.5, help="Ambang IoU pencocokan GT-prediksi.")
+    parser.add_argument(
+        "--min-conf",
+        type=float,
+        default=0.0,
+        help="Saring prediksi di bawah ambang confidence sebelum mencocokkan GT (mis. 0.25).",
+    )
     parser.add_argument("--out-json", type=Path, help="Simpan hasil evaluasi status ke JSON.")
     return parser.parse_args(argv)
 
@@ -284,6 +296,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         kb,
         thresholds,
         iou_threshold=args.iou,
+        min_conf=args.min_conf,
         apply_escalation=False,
         apply_unsure=True,
     )
@@ -294,6 +307,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         kb,
         thresholds,
         iou_threshold=args.iou,
+        min_conf=args.min_conf,
         apply_escalation=True,
         apply_unsure=True,
     )

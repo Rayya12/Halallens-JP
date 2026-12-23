@@ -133,3 +133,17 @@ def test_argumen_opsional_yang_diisi_diteruskan() -> None:
         "mixup": 0.1,
         "cls": 1.0,
     }
+
+
+def test_aug_preset_strong_dan_override_manual() -> None:
+    args = train.parse_args(["--aug-preset", "strong", "--degrees", "12", "--mixup", "0.2"])
+    kwargs = train.extra_train_kwargs(args)
+    assert kwargs["hsv_s"] == 0.8
+    assert kwargs["hsv_v"] == 0.55
+    assert kwargs["scale"] == 0.7
+    assert kwargs["erasing"] == 0.5
+    assert kwargs["degrees"] == 12.0
+    assert kwargs["mixup"] == 0.2
+    assert kwargs["translate"] == 0.15
+    assert kwargs["close_mosaic"] == 15
+
