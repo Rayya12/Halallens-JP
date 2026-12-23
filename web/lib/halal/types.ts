@@ -1,5 +1,7 @@
 export type HalalStatus = "MERAH" | "KUNING" | "HIJAU";
 
+export type PreprocessMode = "standard" | "low_quality";
+
 export interface ClassEntry {
   id: number;
   key: string;
@@ -61,4 +63,6 @@ export interface DetectResponse {
   worst_status: HalalStatus;
   model_version: string;
   latency_ms: number;
+  preprocess_mode: PreprocessMode;
+  is_blurry: boolean;
 }

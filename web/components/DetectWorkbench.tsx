@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DetectResponse, DishResult, HalalStatus } from "@/lib/halal/types";
+import type { DetectResponse, DishResult, HalalStatus, PreprocessMode } from "@/lib/halal/types";
 import { AskStaffSheet } from "./AskStaffSheet";
 import { DishCard } from "./DishCard";
 import { ImageCanvas } from "./ImageCanvas";
@@ -23,6 +23,8 @@ export function DetectWorkbench() {
   const [dragging, setDragging] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [askDish, setAskDish] = useState<DishResult | null>(null);
+  const [lowQualityMode, setLowQualityMode] = useState(false);
+  const [lastFile, setLastFile] = useState<File | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -41,28 +43,14 @@ export function DetectWorkbench() {
     );
   }, [result]);
 
-  async function handleFile(file: File) {
-    setError(null);
-    setResult(null);
-    setActiveIndex(null);
-
-    if (!file.type.startsWith("image/")) {
-      setError("File ini bukan gambar. Pilih foto JPG, PNG, atau WebP.");
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setError("Foto lebih dari 10 MB. Pilih foto yang lebih kecil atau kurangi resolusinya.");
-      return;
-    }
-
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(URL.createObjectURL(file));
+  async function runDetection(file: File, mode: PreprocessMode) {
     setLoading(true);
 
     let res: Response;
     try {
       const formData = new FormData();
       formData.append("image", file);
+      formData.append("mode", mode);
       res = await fetch("/api/detect", { method: "POST", body: formData });
     } catch {
       setError("Tidak bisa menghubungi server. Pastikan npm run dev masih berjalan di terminal, lalu coba lagi.");
@@ -90,9 +78,40 @@ export function DetectWorkbench() {
     }
   }
 
+  async function handleFile(file: File) {
+    setError(null);
+    setResult(null);
+    setActiveIndex(null);
+
+    if (!file.type.startsWith("image/")) {
+      setError("File ini bukan gambar. Pilih foto JPG, PNG, atau WebP.");
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      setError("Foto lebih dari 10 MB. Pilih foto yang lebih kecil atau kurangi resolusinya.");
+      return;
+    }
+
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(URL.createObjectURL(file));
+    setLastFile(file);
+
+    await runDetection(file, lowQualityMode ? "low_quality" : "standard");
+  }
+
+  async function reanalyzeWithMode(mode: PreprocessMode) {
+    if (!lastFile || loading) return;
+    setLowQualityMode(mode === "low_quality");
+    setError(null);
+    setResult(null);
+    setActiveIndex(null);
+    await runDetection(lastFile, mode);
+  }
+
   function reset() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
+    setLastFile(null);
     setResult(null);
     setError(null);
     setActiveIndex(null);
@@ -180,6 +199,22 @@ export function DetectWorkbench() {
           <p className="mt-3 text-sm text-ai-500">
             Atau seret foto ke sini. JPG, PNG, atau WebP, maksimal 10 MB.
           </p>
+          <label className="mt-5 flex max-w-lg cursor-pointer items-start gap-3 rounded-2xl bg-kami p-4 transition-colors hover:bg-ai-100/70">
+            <input
+              type="checkbox"
+              checked={lowQualityMode}
+              onChange={(e) => setLowQualityMode(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-ai-900"
+            />
+            <span>
+              <span className="block text-sm font-bold text-ai-950">
+                Mode kamera redup / agak buram
+              </span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-ai-700">
+                Menyesuaikan kecerahan dan kontras lokal sebelum deteksi. Gunakan jika foto gelap atau kamera kurang fokus.
+              </span>
+            </span>
+          </label>
           {error && <ErrorNote message={error} />}
         </div>
 
@@ -218,18 +253,58 @@ export function DetectWorkbench() {
         )}
         {error && <ErrorNote message={error} />}
         {result && meta && (
-          <section
-            className={`rounded-2xl p-5 sm:p-6 ${noDish ? "bg-ai-900 text-white" : meta.panel}`}
-          >
-            <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl">
-              {noDish ? "Belum ada hidangan yang dikenali." : meta.verdict}
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed opacity-90 sm:text-base">
-              {noDish
-                ? "Hidangannya mungkin di luar 36 jenis yang dikenali, atau fotonya kurang jelas. Coba foto lebih dekat dengan cahaya yang cukup."
-                : meta.advice}
-            </p>
-          </section>
+          <>
+            <section
+              className={`rounded-2xl p-5 sm:p-6 ${noDish ? "bg-ai-900 text-white" : meta.panel}`}
+            >
+              <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl">
+                {noDish ? "Belum ada hidangan yang dikenali." : meta.verdict}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed opacity-90 sm:text-base">
+                {noDish
+                  ? "Hidangannya mungkin di luar 36 jenis yang dikenali, atau fotonya kurang jelas. Coba foto lebih dekat dengan cahaya yang cukup."
+                  : meta.advice}
+              </p>
+              {noDish && result.preprocess_mode === "standard" && !result.is_blurry && lastFile && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void reanalyzeWithMode("low_quality")}
+                  className="mt-4 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-ai-900 transition-colors hover:bg-ai-100 disabled:opacity-50"
+                >
+                  Coba mode foto redup &amp; pindai ulang
+                </button>
+              )}
+            </section>
+            {result.is_blurry && (
+              <div
+                role="status"
+                className="mt-3 rounded-2xl bg-kuning-soft p-4 text-sm text-kuning-ink"
+              >
+                {result.preprocess_mode === "standard" ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="leading-relaxed">
+                      Foto tampak buram atau kurang fokus sehingga hasil bisa meleset.
+                    </p>
+                    {lastFile && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => void reanalyzeWithMode("low_quality")}
+                        className="shrink-0 rounded-xl bg-ai-900 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-ai-700 disabled:opacity-50"
+                      >
+                        Perjelas &amp; pindai ulang
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="leading-relaxed">
+                    Foto tampak buram. Mode foto redup/buram sudah diterapkan, tetapi jika hasil masih ragu atau kosong, sebaiknya foto ulang dengan fokus lebih stabil.
+                  </p>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -258,13 +333,30 @@ export function DetectWorkbench() {
             )}
           </figure>
         )}
-        <button
-          type="button"
-          onClick={reset}
-          className="mt-3 rounded-lg px-3 py-2 text-sm font-semibold text-ai-700 hover:bg-ai-100"
-        >
-          Ganti foto
-        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={reset}
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-ai-700 hover:bg-ai-100"
+          >
+            Ganti foto
+          </button>
+          {result && lastFile && !loading && (
+            <button
+              type="button"
+              onClick={() =>
+                void reanalyzeWithMode(
+                  result.preprocess_mode === "standard" ? "low_quality" : "standard",
+                )
+              }
+              className="rounded-lg px-3 py-2 text-sm font-semibold text-ai-700 hover:bg-ai-100"
+            >
+              {result.preprocess_mode === "standard"
+                ? "Perjelas foto & pindai ulang"
+                : "Kembali ke mode standar"}
+            </button>
+          )}
+        </div>
       </div>
 
       {result && (
@@ -289,7 +381,9 @@ export function DetectWorkbench() {
             </>
           )}
           <p className="mt-5 text-xs leading-relaxed text-ai-500">
-            {DISCLAIMER} Model {result.model_version}, {result.latency_ms} ms.
+            {DISCLAIMER} Model {result.model_version}
+            {result.preprocess_mode === "low_quality" ? " (mode foto redup/buram)" : ""},{" "}
+            {result.latency_ms} ms.
           </p>
         </div>
       )}
