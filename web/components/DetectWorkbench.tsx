@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DetectResponse, DishResult, HalalStatus, PreprocessMode } from "@/lib/halal/types";
 import { AskStaffSheet } from "./AskStaffSheet";
 import { DishCard } from "./DishCard";
 import { ImageCanvas } from "./ImageCanvas";
+import { LiveCamera } from "./LiveCamera";
 import { DISCLAIMER, STATUS_META, STATUS_ORDER } from "./statusMeta";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -25,6 +27,7 @@ export function DetectWorkbench() {
   const [askDish, setAskDish] = useState<DishResult | null>(null);
   const [lowQualityMode, setLowQualityMode] = useState(false);
   const [lastFile, setLastFile] = useState<File | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -108,6 +111,17 @@ export function DetectWorkbench() {
     await runDetection(lastFile, mode);
   }
 
+  function openCamera() {
+    setError(null);
+    // Di alamat HTTP selain localhost, browser menutup akses kamera live.
+    // Pakai kamera bawaan HP lewat input file sebagai gantinya.
+    if (typeof navigator.mediaDevices?.getUserMedia === "function") {
+      setCameraOpen(true);
+    } else {
+      cameraInputRef.current?.click();
+    }
+  }
+
   function reset() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
@@ -152,6 +166,19 @@ export function DetectWorkbench() {
     </>
   );
 
+  if (cameraOpen) {
+    return (
+      <LiveCamera
+        mode={lowQualityMode ? "low_quality" : "standard"}
+        onCapture={(file) => {
+          setCameraOpen(false);
+          void handleFile(file);
+        }}
+        onClose={() => setCameraOpen(false)}
+      />
+    );
+  }
+
   // ---------------------------------------------------------------- belum ada foto
   if (!previewUrl) {
     return (
@@ -183,10 +210,10 @@ export function DetectWorkbench() {
           <div className="mt-7 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => cameraInputRef.current?.click()}
+              onClick={openCamera}
               className="rounded-xl bg-ai-900 px-5 py-3.5 text-base font-bold text-white transition-colors hover:bg-ai-700"
             >
-              Ambil foto
+              Buka kamera
             </button>
             <button
               type="button"
@@ -341,6 +368,16 @@ export function DetectWorkbench() {
           >
             Ganti foto
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              reset();
+              openCamera();
+            }}
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-ai-700 hover:bg-ai-100"
+          >
+            Buka kamera lagi
+          </button>
           {result && lastFile && !loading && (
             <button
               type="button"
@@ -380,7 +417,13 @@ export function DetectWorkbench() {
               </ol>
             </>
           )}
-          <p className="mt-5 text-xs leading-relaxed text-ai-500">
+          <Link
+            href="/peta"
+            className="mt-4 inline-block rounded-lg px-3 py-2.5 text-sm font-bold text-ai-700 underline underline-offset-4 hover:bg-ai-100"
+          >
+            Cari restoran Jepang halal terdekat
+          </Link>
+          <p className="mt-3 text-xs leading-relaxed text-ai-500">
             {DISCLAIMER} Model {result.model_version}
             {result.preprocess_mode === "low_quality" ? " (mode foto redup/buram)" : ""},{" "}
             {result.latency_ms} ms.
