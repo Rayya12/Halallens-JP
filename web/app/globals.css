@@ -56,3 +56,29 @@ html {
   .scan-line { animation: none; opacity: 0.4; }
   * { transition-duration: 0ms !important; }
 }
+
+/* Penanda peta: nomor sama dengan daftar restoran. */
+.map-pin {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  font: 700 13px/1 var(--font-sans);
+  box-shadow: 0 1px 4px rgb(16 26 51 / 0.45);
+}
+.map-pin-active {
+  outline: 3px solid var(--color-ai-950);
+  transform: scale(1.15);
+}
+.map-origin {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  background: var(--color-ai-700);
+  box-shadow: 0 1px 4px rgb(16 26 51 / 0.45);
+}
