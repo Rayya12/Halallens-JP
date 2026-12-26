@@ -14,6 +14,8 @@ COPY web ./web
 
 WORKDIR /app/web
 ENV NEXT_TELEMETRY_DISABLED=1
+# Kunci Google Maps harus ada saat build. Isinya diatur di Railway > Variables, jangan ditulis di sini.
+ARG NEXT_PUBLIC_GOOGLE_MAPS_KEY
 RUN npm run build
 
 # Jika MODEL_URL disetel sebagai build variable Railway, unduh model saat build agar startup instan.
