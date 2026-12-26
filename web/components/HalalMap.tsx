@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { bpjphSearchUrl } from "@/lib/places/certified";
+import { halalCheckLink } from "@/lib/places/certified";
 import { directionsUrl, distanceMeters, formatDistance } from "@/lib/places/geo";
 import type { LatLon, Place, PlacesResponse, PlacesSource } from "@/lib/places/types";
 import { GooglePlacesMap } from "./GooglePlacesMap";
@@ -302,52 +302,55 @@ export function HalalMap() {
                 </span>
                 <span className="shrink-0 text-sm font-bold">{formatDistance(place.distance)}</span>
               </button>
-              {place.id === activeId && (
-                <div className="px-4 pb-4 pl-15 text-sm leading-relaxed text-ai-700">
-                  <p className="mb-2">
-                    {place.halal.note}
-                    {place.halal.sourceUrl && (
-                      <>
-                        {" "}
-                        Sumber:{" "}
-                        <a href={place.halal.sourceUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline">
-                          {place.halal.sourceName}
-                        </a>
-                      </>
-                    )}
-                  </p>
-                  {place.address && <p>{place.address}</p>}
-                  {place.openingHours && <p className="break-words">Jam buka: {place.openingHours}</p>}
-                  <div className="mt-3 flex flex-wrap gap-2 font-bold">
-                    <a
-                      href={directionsUrl(place)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-lg bg-ai-900 px-4 py-2.5 text-white hover:bg-ai-700"
-                    >
-                      Buka rute
-                    </a>
-                    {place.googleMapsUrl && (
+              {place.id === activeId && (() => {
+                const checkLink = halalCheckLink(place.name, place);
+                return (
+                  <div className="px-4 pb-4 pl-15 text-sm leading-relaxed text-ai-700">
+                    <p className="mb-2">
+                      {place.halal.note}
+                      {place.halal.sourceUrl && (
+                        <>
+                          {" "}
+                          Sumber:{" "}
+                          <a href={place.halal.sourceUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline">
+                            {place.halal.sourceName}
+                          </a>
+                        </>
+                      )}
+                    </p>
+                    {place.address && <p>{place.address}</p>}
+                    {place.openingHours && <p className="break-words">Jam buka: {place.openingHours}</p>}
+                    <div className="mt-3 flex flex-wrap gap-2 font-bold">
                       <a
-                        href={place.googleMapsUrl}
+                        href={directionsUrl(place)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg bg-ai-900 px-4 py-2.5 text-white hover:bg-ai-700"
+                      >
+                        Buka rute
+                      </a>
+                      {place.googleMapsUrl && (
+                        <a
+                          href={place.googleMapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg bg-ai-100 px-4 py-2.5 text-ai-900 hover:bg-ai-300"
+                        >
+                          Lihat di Google Maps
+                        </a>
+                      )}
+                      <a
+                        href={checkLink.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="rounded-lg bg-ai-100 px-4 py-2.5 text-ai-900 hover:bg-ai-300"
                       >
-                        Lihat di Google Maps
+                        {checkLink.label}
                       </a>
-                    )}
-                    <a
-                      href={bpjphSearchUrl(place.name)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-lg bg-ai-100 px-4 py-2.5 text-ai-900 hover:bg-ai-300"
-                    >
-                      Cek di BPJPH
-                    </a>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
               </div>
             </li>
           ))}

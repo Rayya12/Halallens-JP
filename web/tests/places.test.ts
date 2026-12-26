@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/places/route";
-import { bpjphSearchUrl, halalInfo, inIndonesia } from "@/lib/places/certified";
+import { bpjphSearchUrl, halalCheckLink, halalInfo, inIndonesia, statesNotHalal } from "@/lib/places/certified";
 import { distanceMeters, formatDistance } from "@/lib/places/geo";
 import { boundingBox, parseGoogle } from "@/lib/places/google";
 import { buildQuery, isJapanese, parsePlaces } from "@/lib/places/overpass";
@@ -58,7 +58,19 @@ describe("isJapanese", () => {
     expect(isJapanese(["asian", "udon"], "X")).toBe(true);
     expect(isJapanese(["noodle"], "Ramen Contoh")).toBe(true);
     expect(isJapanese([], "ハラールラーメン 本店")).toBe(true);
+    expect(isJapanese([], "和牛ダイニング")).toBe(true);
     expect(isJapanese([], "Kebab House")).toBe(false);
+  });
+});
+
+describe("buildQuery", () => {
+  it("menyertakan filter diet:halal dan kata ハラール di luar Indonesia", () => {
+    const queryJp = buildQuery(35.712, 139.799, 3000);
+    expect(queryJp).toContain('["diet:halal"~"^(only|yes)$"]');
+    expect(queryJp).toContain("ハラール|ハラル");
+
+    const queryId = buildQuery(-6.967, 107.635, 3000);
+    expect(queryId).not.toContain('["diet:halal"~"^(only|yes)$"]');
   });
 });
 
@@ -128,8 +140,25 @@ describe("halalInfo", () => {
     expect(halalInfo("Halal Ramen", BANDUNG).level).toBe("claimed");
   });
 
-  it("mencari di BPJPH tanpa nama cabang", () => {
+  it("mengenali label halal Latin maupun katakana Jepang dan menolak non-halal", () => {
+    const tokyo = { lat: 35.7, lon: 139.7 };
+    expect(halalInfo("Halal Ramen", BANDUNG).level).toBe("claimed");
+    expect(halalInfo("ハラールラーメン 本店", tokyo).level).toBe("claimed");
+    expect(halalInfo("ハラル焼肉", tokyo).level).toBe("claimed");
+    expect(statesNotHalal("非ハラールラーメン")).toBe(true);
+    expect(halalInfo("非ハラールラーメン", tokyo).level).toBe("unknown");
+  });
+
+  it("mencari di BPJPH tanpa nama cabang dan memakai pencarian info halal di luar Indonesia", () => {
     expect(bpjphSearchUrl("Ichiyo Ramen - Buah Batu")).toMatch(/produsen=Ichiyo\+Ramen$/);
+    expect(halalCheckLink("Ichiyo Ramen - Buah Batu", BANDUNG)).toEqual({
+      label: "Cek di BPJPH",
+      url: "https://bpjph.halal.go.id/cari/sertifikat?produsen=Ichiyo+Ramen",
+    });
+    const tokyoCheck = halalCheckLink("Naritaya Halal Ramen - Asakusa", { lat: 35.71, lon: 139.79 });
+    expect(tokyoCheck.label).toBe("Cari info halal");
+    expect(tokyoCheck.url).toContain("google.com/search");
+    expect(tokyoCheck.url).toContain("Naritaya+Halal+Ramen");
   });
 });
 
@@ -193,5 +222,68 @@ describe("Google Places", () => {
     expect(data.source).toBe("osm");
     expect(data.notice).toBeTruthy();
     expect(data.places).toHaveLength(1);
+  });
+
+  it("mencari restoran halal Jepang di luar Indonesia dan fallback ke restoran Jepang jika kosong", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_MAPS_KEY", "kunci");
+    const tokyo = { lat: 35.71, lon: 139.79 };
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const parsed = JSON.parse(String(init.body)) as { textQuery: string };
+        calls.push(parsed.textQuery);
+        if (calls.length === 1) {
+          return Response.json({
+            places: [
+              {
+                id: "jp-1",
+                displayName: { text: "ハラールラーメン 本店" },
+                location: { latitude: tokyo.lat, longitude: tokyo.lon },
+                types: ["ramen_restaurant"],
+              },
+            ],
+          });
+        }
+        return Response.json({ places: [] });
+      }),
+    );
+
+    const hit = (await (await GET(request(`lat=${tokyo.lat}&lon=${tokyo.lon}&radius=5000`))).json()) as {
+      places: { name: string; halal: { level: string } }[];
+    };
+    expect(calls[0]).toBe("halal japanese restaurant");
+    expect(hit.places).toHaveLength(1);
+    expect(hit.places[0].halal.level).toBe("claimed");
+
+    calls.length = 0;
+    const osaka = { lat: 34.69, lon: 135.5 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const parsed = JSON.parse(String(init.body)) as { textQuery: string };
+        calls.push(parsed.textQuery);
+        if (parsed.textQuery === "halal japanese restaurant") {
+          return Response.json({ places: [] });
+        }
+        return Response.json({
+          places: [
+            {
+              id: "osaka-1",
+              displayName: { text: "Sushi Contoh" },
+              location: { latitude: osaka.lat, longitude: osaka.lon },
+              types: ["sushi_restaurant"],
+            },
+          ],
+        });
+      }),
+    );
+
+    const fallback = (await (await GET(request(`lat=${osaka.lat}&lon=${osaka.lon}&radius=5000`))).json()) as {
+      places: { name: string; halal: { level: string } }[];
+    };
+    expect(calls).toEqual(["halal japanese restaurant", "japanese restaurant"]);
+    expect(fallback.places).toHaveLength(1);
+    expect(fallback.places[0].halal.level).toBe("unknown");
   });
 });

@@ -1,4 +1,4 @@
-import { halalInfo, statesNotHalal } from "./certified";
+import { halalInfo, inIndonesia, statesNotHalal } from "./certified";
 import { distanceMeters } from "./geo";
 import { JAPANESE_NAME } from "./overpass";
 import type { LatLon, Place } from "./types";
@@ -68,7 +68,13 @@ export function parseGoogle(items: GooglePlace[], center: LatLon, radiusM: numbe
   return [...places.values()];
 }
 
-export async function searchGoogle(center: LatLon, radiusM: number, key: string): Promise<Place[]> {
+async function queryTextSearch(
+  center: LatLon,
+  radiusM: number,
+  key: string,
+  textQuery: string,
+  languageCode: string,
+): Promise<Place[]> {
   const items: GooglePlace[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -81,8 +87,8 @@ export async function searchGoogle(center: LatLon, radiusM: number, key: string)
           "X-Goog-FieldMask": FIELDS,
         },
         body: JSON.stringify({
-          textQuery: "restoran makanan Jepang",
-          languageCode: "id",
+          textQuery,
+          languageCode,
           pageSize: 20,
           locationRestriction: { rectangle: boundingBox(center, radiusM) },
           ...(pageToken ? { pageToken } : {}),
@@ -102,4 +108,15 @@ export async function searchGoogle(center: LatLon, radiusM: number, key: string)
     if (!pageToken) break;
   }
   return parseGoogle(items, center, radiusM);
+}
+
+export async function searchGoogle(center: LatLon, radiusM: number, key: string): Promise<Place[]> {
+  if (inIndonesia(center)) {
+    return queryTextSearch(center, radiusM, key, "restoran makanan Jepang", "id");
+  }
+  const halalPlaces = await queryTextSearch(center, radiusM, key, "halal japanese restaurant", "en");
+  if (halalPlaces.length > 0) {
+    return halalPlaces;
+  }
+  return queryTextSearch(center, radiusM, key, "japanese restaurant", "en");
 }

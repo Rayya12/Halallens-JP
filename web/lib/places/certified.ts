@@ -136,7 +136,8 @@ export function inIndonesia({ lat, lon }: LatLon): boolean {
   return !malayPeninsula && !northBorneo;
 }
 
-const NOT_HALAL = /\bnon[ -]?halal\b|\bpork\b|\bbabi\b/i;
+const NOT_HALAL = /\bnon[ -]?halal\b|\bpork\b|\bbabi\b|非ハラール|非ハラル/i;
+const HALAL_NAME = /\bhalal\b|ハラール|ハラル/i;
 
 export function statesNotHalal(name: string): boolean {
   return NOT_HALAL.test(name);
@@ -156,7 +157,9 @@ export function halalInfo(name: string, point: LatLon, osmTag?: string): HalalIn
   const claim = (note: string): HalalInfo => ({ level: "claimed", note, sourceName: null, sourceUrl: null });
   if (osmTag === "only") return claim("Pengguna OpenStreetMap menandai semua makanan di sini halal. Belum terbukti bersertifikat.");
   if (osmTag === "yes") return claim("Pengguna OpenStreetMap menandai di sini tersedia makanan halal. Belum terbukti bersertifikat.");
-  if (/\bhalal\b/i.test(name)) return claim("Restoran ini memakai kata halal di namanya. Belum terbukti bersertifikat.");
+  if (!statesNotHalal(name) && HALAL_NAME.test(name)) {
+    return claim("Restoran ini memakai kata halal di namanya. Belum terbukti bersertifikat.");
+  }
   return {
     level: "unknown",
     note: "Kami belum punya data halal restoran ini. Bukan berarti tidak halal.",
@@ -165,8 +168,22 @@ export function halalInfo(name: string, point: LatLon, osmTag?: string): HalalIn
   };
 }
 
+function basePlaceName(name: string): string {
+  return name.split(/\s[-–|]\s|[,(|@]/)[0].trim() || name;
+}
+
 /** Pencarian resmi BPJPH, memakai nama tanpa keterangan cabang. */
 export function bpjphSearchUrl(name: string): string {
-  const base = name.split(/\s[-–|]\s|[,(|@]/)[0].trim() || name;
-  return `https://bpjph.halal.go.id/cari/sertifikat?${new URLSearchParams({ produsen: base })}`;
+  return `https://bpjph.halal.go.id/cari/sertifikat?${new URLSearchParams({ produsen: basePlaceName(name) })}`;
+}
+
+/** Tautan cek sertifikat sesuai wilayah: BPJPH untuk Indonesia, pencarian sertifikasi untuk luar negeri. */
+export function halalCheckLink(name: string, point: LatLon): { label: string; url: string } {
+  if (inIndonesia(point)) {
+    return { label: "Cek di BPJPH", url: bpjphSearchUrl(name) };
+  }
+  return {
+    label: "Cari info halal",
+    url: `https://www.google.com/search?${new URLSearchParams({ q: `${basePlaceName(name)} halal certification` })}`,
+  };
 }
