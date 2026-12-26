@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  evaluateStaffReply,
+  type StaffReplyId,
+  type StaffReplyTone,
+} from "@/lib/halal/askStaff";
 import type { DishResult } from "@/lib/halal/types";
 import { StatusBadge } from "./StatusBadge";
 import { STATUS_META } from "./statusMeta";
@@ -8,12 +13,27 @@ interface DishCardProps {
   dish: DishResult;
   index: number;
   active: boolean;
+  staffReply?: StaffReplyId | null;
   onActivate: (index: number | null) => void;
   onAskStaff: (dish: DishResult) => void;
 }
 
-export function DishCard({ dish, index, active, onActivate, onAskStaff }: DishCardProps) {
+const REPLY_CHIP_STYLE: Record<StaffReplyTone, string> = {
+  safe: "bg-hijau-soft text-hijau-ink",
+  caution: "bg-kuning-soft text-kuning-ink",
+  danger: "bg-merah-soft text-merah-ink",
+};
+
+export function DishCard({
+  dish,
+  index,
+  active,
+  staffReply = null,
+  onActivate,
+  onAskStaff,
+}: DishCardProps) {
   const meta = STATUS_META[dish.status];
+  const replyOutcome = staffReply ? evaluateStaffReply(dish, staffReply) : null;
 
   return (
     <li
@@ -49,6 +69,14 @@ export function DishCard({ dish, index, active, onActivate, onAskStaff }: DishCa
         {dish.escalated && (
           <p className="mt-1.5 text-sm leading-relaxed text-kuning-ink">
             Tampilannya mirip hidangan berbabi, jadi statusnya kami naikkan ke kuning.
+          </p>
+        )}
+
+        {replyOutcome && (
+          <p
+            className={`mt-2 inline-block rounded-lg px-2.5 py-1 text-xs font-semibold ${REPLY_CHIP_STYLE[replyOutcome.tone]}`}
+          >
+            {replyOutcome.shortLabel}
           </p>
         )}
 

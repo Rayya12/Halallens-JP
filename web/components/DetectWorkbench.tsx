@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DetectResponse, DishResult, HalalStatus, PreprocessMode } from "@/lib/halal/types";
+import type { StaffReplyId } from "@/lib/halal/askStaff";
+import type { DetectResponse, HalalStatus, PreprocessMode } from "@/lib/halal/types";
 import { AskStaffSheet } from "./AskStaffSheet";
 import { DishCard } from "./DishCard";
 import { ImageCanvas } from "./ImageCanvas";
@@ -24,7 +25,8 @@ export function DetectWorkbench() {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const [askDish, setAskDish] = useState<DishResult | null>(null);
+  const [askIndex, setAskIndex] = useState<number | null>(null);
+  const [staffReplies, setStaffReplies] = useState<Record<number, StaffReplyId>>({});
   const [lowQualityMode, setLowQualityMode] = useState(false);
   const [lastFile, setLastFile] = useState<File | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -85,6 +87,8 @@ export function DetectWorkbench() {
     setError(null);
     setResult(null);
     setActiveIndex(null);
+    setAskIndex(null);
+    setStaffReplies({});
 
     if (!file.type.startsWith("image/")) {
       setError("File ini bukan gambar. Pilih foto JPG, PNG, atau WebP.");
@@ -108,6 +112,8 @@ export function DetectWorkbench() {
     setError(null);
     setResult(null);
     setActiveIndex(null);
+    setAskIndex(null);
+    setStaffReplies({});
     await runDetection(lastFile, mode);
   }
 
@@ -410,8 +416,9 @@ export function DetectWorkbench() {
                     dish={dish}
                     index={idx}
                     active={activeIndex === idx}
+                    staffReply={staffReplies[idx] ?? null}
                     onActivate={setActiveIndex}
-                    onAskStaff={setAskDish}
+                    onAskStaff={() => setAskIndex(idx)}
                   />
                 ))}
               </ol>
@@ -432,7 +439,23 @@ export function DetectWorkbench() {
       )}
 
       {pickers}
-      <AskStaffSheet dish={askDish} onClose={() => setAskDish(null)} />
+      <AskStaffSheet
+        dish={askIndex !== null ? (dishes[askIndex] ?? null) : null}
+        selectedReply={askIndex !== null ? (staffReplies[askIndex] ?? null) : null}
+        onSelectReply={(reply) => {
+          if (askIndex === null) return;
+          setStaffReplies((prev) => {
+            const next = { ...prev };
+            if (reply === null) {
+              delete next[askIndex];
+            } else {
+              next[askIndex] = reply;
+            }
+            return next;
+          });
+        }}
+        onClose={() => setAskIndex(null)}
+      />
     </div>
   );
 }
