@@ -20,6 +20,7 @@ import contextlib
 import csv
 import inspect
 import json
+import os
 import re
 import sys
 import time
@@ -31,9 +32,11 @@ from eval_coco import compute_coco_metrics, load_split_gt, preds_to_coco_results
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = REPO_ROOT / "data"
+DEFAULT_DOTENV_PATH = REPO_ROOT / ".env"
 DEFAULT_MODEL_ID = "IDEA-Research/grounding-dino-tiny"
 DEFAULT_MAX_TEXT_TOKENS = 256
 PROMPT_TOKEN_MARGIN = 4
+HF_TOKEN_ENV_KEYS = ("HF_TOKEN", "HUGGINGFACE_HUB_TOKEN", "HUGGING_FACE_HUB_TOKEN")
 
 DESCRIPTIVE_PROMPTS: dict[str, str] = {
     "katsudon": "katsudon, pork cutlet rice bowl",
@@ -267,8 +270,9 @@ def _predict_with_loaded_model(
 
     preds_by_image: dict[str, list[dict[str, Any]]] = {}
     total_ms = 0.0
+    total_images = len(image_names)
 
-    for name in image_names:
+    for idx, name in enumerate(image_names, start=1):
         img_path = images_dir / name
         with Image.open(img_path) as raw_img:
             img = ImageOps.exif_transpose(raw_img).convert("RGB")
@@ -319,9 +323,50 @@ def _predict_with_loaded_model(
 
         items.sort(key=lambda item: item["confidence"], reverse=True)
         preds_by_image[name] = items
+        if total_images >= 100 and (idx % 200 == 0 or idx == total_images):
+            print(f"[eval_gdino] {idx}/{total_images} gambar selesai", file=sys.stderr, flush=True)
 
     ms_per_image = total_ms / len(image_names) if image_names else 0.0
     return preds_by_image, round(ms_per_image, 3)
+
+
+def _read_token_from_dotenv(dotenv_path: Path) -> str | None:
+    if not dotenv_path.is_file():
+        return None
+    for raw_line in dotenv_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].strip()
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if key.strip() not in HF_TOKEN_ENV_KEYS:
+            continue
+        cleaned = value.strip()
+        if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ("'", '"'):
+            cleaned = cleaned[1:-1].strip()
+        if cleaned:
+            return cleaned
+    return None
+
+
+def resolve_hf_token(dotenv_path: Path | None = None) -> str | None:
+    """Mengambil HF_TOKEN dari environment variable (atau .env) dan menyetelnya ke os.environ."""
+    resolved_dotenv = DEFAULT_DOTENV_PATH if dotenv_path is None else dotenv_path
+    for key in HF_TOKEN_ENV_KEYS:
+        value = os.environ.get(key, "").strip()
+        if value:
+            if not os.environ.get("HF_TOKEN", "").strip():
+                os.environ["HF_TOKEN"] = value
+            return value
+
+    value = _read_token_from_dotenv(resolved_dotenv)
+    if value:
+        os.environ["HF_TOKEN"] = value
+        return value
+    return None
 
 
 def _run_gdino_predictions(
@@ -339,8 +384,10 @@ def _run_gdino_predictions(
     from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
     target_device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-    processor = AutoProcessor.from_pretrained(model_id)
-    model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id).to(target_device)
+    hf_token = resolve_hf_token()
+    hub_kwargs: dict[str, Any] = {"token": hf_token} if hf_token else {}
+    processor = AutoProcessor.from_pretrained(model_id, **hub_kwargs)
+    model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id, **hub_kwargs).to(target_device)
     model.eval()
 
     return _predict_with_loaded_model(

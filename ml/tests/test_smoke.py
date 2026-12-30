@@ -14,6 +14,7 @@ SCRIPT_NAMES = [
     "eval_gdino",
     "eval_status",
     "eval_compare",
+    "sweep_thresholds",
 ]
 
 

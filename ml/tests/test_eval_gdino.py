@@ -12,8 +12,10 @@ if str(SCRIPTS_DIR) not in sys.path:
 from eval_gdino import (  # noqa: E402
     _post_process_gdino,
     _predict_with_loaded_model,
+    _run_gdino_predictions,
     build_prompt_and_mapping,
     map_label_to_class_id,
+    resolve_hf_token,
     split_prompt_chunks,
 )
 
@@ -246,3 +248,120 @@ def test_predict_with_loaded_model_memecah_prompt_dan_gabung_deteksi(tmp_path: P
     assert [item["class_id"] for item in preds["img1.jpg"]] == [35, 0]
     assert preds["img1.jpg"][0]["confidence"] == 0.85
     assert preds["img1.jpg"][1]["box"] == [0.0, 10.0, 50.0, 80.0]
+
+
+def test_resolve_hf_token_dari_env_dan_dotenv(tmp_path: Path, monkeypatch: Any) -> None:
+    for key in ("HF_TOKEN", "HUGGINGFACE_HUB_TOKEN", "HUGGING_FACE_HUB_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+
+    dotenv = tmp_path / ".env"
+    dotenv.write_text(
+        "# komentar\nOTHER=123\nexport HF_TOKEN=\"hf_from_dotenv\"\n",
+        encoding="utf-8",
+    )
+
+    # Fallback membaca .env dan menulisnya ke os.environ["HF_TOKEN"]
+    assert resolve_hf_token(dotenv) == "hf_from_dotenv"
+
+    # Environment variable harus lebih prioritas daripada .env
+    monkeypatch.setenv("HF_TOKEN", "  hf_from_env  ")
+    assert resolve_hf_token(dotenv) == "hf_from_env"
+
+    # Mendukung alias HUGGINGFACE_HUB_TOKEN bila HF_TOKEN kosong
+    monkeypatch.setenv("HF_TOKEN", "")
+    monkeypatch.setenv("HUGGINGFACE_HUB_TOKEN", "hf_alias_token")
+    assert resolve_hf_token(dotenv) == "hf_alias_token"
+
+    # Tanpa env maupun .env -> None
+    for key in ("HF_TOKEN", "HUGGINGFACE_HUB_TOKEN", "HUGGING_FACE_HUB_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+    assert resolve_hf_token(tmp_path / "missing.env") is None
+
+
+def test_run_gdino_predictions_teruskan_hf_token(tmp_path: Path, monkeypatch: Any) -> None:
+    import types
+
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    class DummyNoGrad:
+        def __enter__(self) -> None:
+            return None
+
+        def __exit__(self, *_: Any) -> None:
+            return None
+
+    fake_torch = types.SimpleNamespace(
+        cuda=types.SimpleNamespace(is_available=lambda: False),
+        no_grad=lambda: DummyNoGrad(),
+    )
+
+    class DummyProcessor:
+        tokenizer = None
+
+    class DummyModel:
+        class config:
+            max_text_len = 256
+
+        def to(self, _device: str) -> "DummyModel":
+            return self
+
+        def eval(self) -> None:
+            return None
+
+    class FakeAutoProcessor:
+        @staticmethod
+        def from_pretrained(model_id: str, **kwargs: Any) -> DummyProcessor:
+            calls.append(("processor", {"model_id": model_id, **kwargs}))
+            return DummyProcessor()
+
+    class FakeAutoModel:
+        @staticmethod
+        def from_pretrained(model_id: str, **kwargs: Any) -> DummyModel:
+            calls.append(("model", {"model_id": model_id, **kwargs}))
+            return DummyModel()
+
+    fake_transformers = types.SimpleNamespace(
+        AutoProcessor=FakeAutoProcessor,
+        AutoModelForZeroShotObjectDetection=FakeAutoModel,
+    )
+
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "transformers", fake_transformers)
+    monkeypatch.setenv("HF_TOKEN", "hf_test_secret")
+
+    preds, ms = _run_gdino_predictions(
+        "IDEA-Research/grounding-dino-tiny",
+        "ramen .",
+        {"ramen": 7},
+        tmp_path,
+        [],
+        box_threshold=0.1,
+        text_threshold=0.1,
+        device="cpu",
+    )
+    assert preds == {}
+    assert ms == 0.0
+    assert calls == [
+        ("processor", {"model_id": "IDEA-Research/grounding-dino-tiny", "token": "hf_test_secret"}),
+        ("model", {"model_id": "IDEA-Research/grounding-dino-tiny", "token": "hf_test_secret"}),
+    ]
+
+    calls.clear()
+    for key in ("HF_TOKEN", "HUGGINGFACE_HUB_TOKEN", "HUGGING_FACE_HUB_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr("eval_gdino.DEFAULT_DOTENV_PATH", tmp_path / "missing.env")
+
+    _run_gdino_predictions(
+        "IDEA-Research/grounding-dino-tiny",
+        "ramen .",
+        {"ramen": 7},
+        tmp_path,
+        [],
+        box_threshold=0.1,
+        text_threshold=0.1,
+        device="cpu",
+    )
+    assert calls == [
+        ("processor", {"model_id": "IDEA-Research/grounding-dino-tiny"}),
+        ("model", {"model_id": "IDEA-Research/grounding-dino-tiny"}),
+    ]
